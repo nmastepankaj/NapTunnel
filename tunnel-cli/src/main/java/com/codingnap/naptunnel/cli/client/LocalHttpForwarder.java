@@ -35,6 +35,7 @@ public final class LocalHttpForwarder {
         this.localHost = localHost;
         this.localPort = localPort;
         this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(5))
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
