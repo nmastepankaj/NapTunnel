@@ -6,9 +6,11 @@ import com.codingnap.naptunnel.server.persistence.repository.ReservedSubdomainRe
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -16,6 +18,9 @@ import java.util.regex.Pattern;
 public class SubdomainService {
 
     private static final Pattern VALID_SUBDOMAIN = Pattern.compile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$");
+    private static final Set<String> RESERVED_SYSTEM_SUBDOMAINS = Set.of(
+            "www", "api", "admin", "tunnel", "naptunnel", "mail", "smtp", "ftp", "status", "docs", "codingnap"
+    );
 
     private final ReservedSubdomainRepository reservedSubdomainRepository;
     private final ApiKeyRepository apiKeyRepository;
@@ -36,6 +41,9 @@ public class SubdomainService {
         String normalized = rawSubdomain.trim().toLowerCase(Locale.ROOT);
         if (!VALID_SUBDOMAIN.matcher(normalized).matches()) {
             throw new IllegalArgumentException("Invalid subdomain format: " + rawSubdomain);
+        }
+        if (RESERVED_SYSTEM_SUBDOMAINS.contains(normalized)) {
+            throw new IllegalArgumentException("Subdomain '" + normalized + "' is reserved by the system");
         }
         if (!apiKeyRepository.existsById(apiKeyId)) {
             throw new IllegalArgumentException("API key not found: " + apiKeyId);
@@ -69,9 +77,27 @@ public class SubdomainService {
         return reservedSubdomainRepository.findAll();
     }
 
+    @Transactional(readOnly = true)
+    public List<ReservedSubdomainEntity> listByApiKeyIds(Collection<UUID> apiKeyIds) {
+        if (apiKeyIds == null || apiKeyIds.isEmpty()) {
+            return List.of();
+        }
+        return reservedSubdomainRepository.findByApiKeyIdInOrderByCreatedAtDesc(apiKeyIds);
+    }
+
     @Transactional
     public boolean release(UUID id) {
         if (!reservedSubdomainRepository.existsById(id)) {
+            return false;
+        }
+        reservedSubdomainRepository.deleteById(id);
+        return true;
+    }
+
+    @Transactional
+    public boolean releaseForApiKeys(UUID id, Collection<UUID> allowedApiKeyIds) {
+        Optional<ReservedSubdomainEntity> opt = reservedSubdomainRepository.findById(id);
+        if (opt.isEmpty() || !allowedApiKeyIds.contains(opt.get().getApiKeyId())) {
             return false;
         }
         reservedSubdomainRepository.deleteById(id);

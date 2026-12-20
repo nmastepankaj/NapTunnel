@@ -18,6 +18,12 @@ dependency-reduced-pom.xml
 .env
 *.local
 
+# Next.js (tunnel-web)
+tunnel-web/node_modules/
+tunnel-web/.next/
+tunnel-web/out/
+tunnel-web/.vercel/
+
 # OS
 .DS_Store
 Thumbs.db

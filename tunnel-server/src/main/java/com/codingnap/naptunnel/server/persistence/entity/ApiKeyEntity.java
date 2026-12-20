@@ -30,6 +30,12 @@ public class ApiKeyEntity {
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
+    @Column(name = "owner_user_id")
+    private Long ownerUserId;
+
+    @Column(name = "owner_username", length = 150)
+    private String ownerUsername;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -40,11 +46,25 @@ public class ApiKeyEntity {
     }
 
     public ApiKeyEntity(UUID id, String name, String keyPrefix, String keyHash, int maxTunnels) {
+        this(id, name, keyPrefix, keyHash, maxTunnels, null, null);
+    }
+
+    public ApiKeyEntity(
+            UUID id,
+            String name,
+            String keyPrefix,
+            String keyHash,
+            int maxTunnels,
+            Long ownerUserId,
+            String ownerUsername
+    ) {
         this.id = id;
         this.name = name;
         this.keyPrefix = keyPrefix;
         this.keyHash = keyHash;
         this.maxTunnels = maxTunnels;
+        this.ownerUserId = ownerUserId;
+        this.ownerUsername = ownerUsername;
         this.active = true;
         this.createdAt = Instant.now();
     }
@@ -75,6 +95,14 @@ public class ApiKeyEntity {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public Long getOwnerUserId() {
+        return ownerUserId;
+    }
+
+    public String getOwnerUsername() {
+        return ownerUsername;
     }
 
     public Instant getCreatedAt() {

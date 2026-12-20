@@ -13,7 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -88,6 +90,25 @@ public class SessionAuditService {
     @Transactional(readOnly = true)
     public List<TunnelSessionEntity> listRecentSessions() {
         return sessionRepository.findTop50ByOrderByConnectedAtDesc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TunnelSessionEntity> listRecentSessionsForApiKeys(Collection<UUID> apiKeyIds) {
+        if (apiKeyIds == null || apiKeyIds.isEmpty()) {
+            return List.of();
+        }
+        return sessionRepository.findTop50ByApiKeyIdInOrderByConnectedAtDesc(apiKeyIds);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<List<RequestLogEntity>> listLogsForOwnedSession(UUID sessionId, Collection<UUID> apiKeyIds) {
+        if (apiKeyIds == null || apiKeyIds.isEmpty()) {
+            return Optional.empty();
+        }
+        if (sessionRepository.findByIdAndApiKeyIdIn(sessionId, apiKeyIds).isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(requestLogRepository.findTop100BySessionIdOrderByCreatedAtDesc(sessionId));
     }
 
     @Transactional(readOnly = true)

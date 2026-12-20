@@ -24,15 +24,21 @@ public class ApiKeyService {
 
     @Transactional
     public CreatedApiKey createKey(String name, Integer maxTunnels) {
+        return createKeyForUser(name, maxTunnels, null, null);
+    }
+
+    @Transactional
+    public CreatedApiKey createKeyForUser(String name, Integer maxTunnels, Long ownerUserId, String ownerUsername) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("API key name must not be blank");
         }
-        int limit = (maxTunnels != null && maxTunnels > 0) ? maxTunnels : 3;
+        int limit = (maxTunnels != null && maxTunnels > 0) ? Math.min(maxTunnels, 10) : 3;
         String plaintext = TokenHashUtil.generateApiToken();
         String prefix = TokenHashUtil.extractPrefix(plaintext);
         String hash = TokenHashUtil.sha256Hex(plaintext);
 
-        ApiKeyEntity entity = new ApiKeyEntity(UUID.randomUUID(), name.trim(), prefix, hash, limit);
+        ApiKeyEntity entity = new ApiKeyEntity(
+                UUID.randomUUID(), name.trim(), prefix, hash, limit, ownerUserId, ownerUsername);
         apiKeyRepository.save(entity);
         return new CreatedApiKey(entity, plaintext);
     }
@@ -56,9 +62,38 @@ public class ApiKeyService {
         return apiKeyRepository.findAll();
     }
 
+    @Transactional(readOnly = true)
+    public List<ApiKeyEntity> listByOwner(Long ownerUserId) {
+        return apiKeyRepository.findByOwnerUserIdOrderByCreatedAtDesc(ownerUserId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> listKeyIdsByOwner(Long ownerUserId) {
+        return apiKeyRepository.findByOwnerUserIdOrderByCreatedAtDesc(ownerUserId).stream()
+                .map(ApiKeyEntity::getId)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isOwnedBy(UUID keyId, Long ownerUserId) {
+        return apiKeyRepository.findByIdAndOwnerUserId(keyId, ownerUserId).isPresent();
+    }
+
     @Transactional
     public boolean revokeKey(UUID id) {
         Optional<ApiKeyEntity> opt = apiKeyRepository.findById(id);
+        if (opt.isEmpty()) {
+            return false;
+        }
+        ApiKeyEntity entity = opt.get();
+        entity.setActive(false);
+        apiKeyRepository.save(entity);
+        return true;
+    }
+
+    @Transactional
+    public boolean revokeKeyForOwner(UUID id, Long ownerUserId) {
+        Optional<ApiKeyEntity> opt = apiKeyRepository.findByIdAndOwnerUserId(id, ownerUserId);
         if (opt.isEmpty()) {
             return false;
         }

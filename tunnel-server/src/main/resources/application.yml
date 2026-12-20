@@ -29,6 +29,8 @@ naptunnel:
   heartbeat-interval-ms: ${NAPTUNNEL_HEARTBEAT_INTERVAL_MS:20000}
   admin-key: ${NAPTUNNEL_ADMIN_KEY:dev-admin-key-change-me}
   auth-enabled: ${NAPTUNNEL_AUTH_ENABLED:true}
+  jwt-secret: ${NAPTUNNEL_JWT_SECRET:}
+  cors-allowed-origins: ${NAPTUNNEL_CORS_ALLOWED_ORIGINS:http://localhost:3000,https://naptunnel.codingnap.com,https://codingnap.com,https://www.codingnap.com,https://*.vercel.app}
 
 management:
   endpoints:

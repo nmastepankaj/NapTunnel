@@ -15,3 +15,5 @@ naptunnel:
   public-scheme: http
   admin-key: test-admin-secret
   auth-enabled: true
+  jwt-secret: test-codingnap-jwt-secret-key-for-hs256
+  cors-allowed-origins: http://localhost:3000,https://naptunnel.codingnap.com
