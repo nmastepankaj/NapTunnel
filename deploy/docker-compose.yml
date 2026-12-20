@@ -1,0 +1,84 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: naptunnel-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-naptunnel}
+      POSTGRES_USER: ${DB_USERNAME:-naptunnel}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-naptunnel} -d ${DB_NAME:-naptunnel}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - naptunnel-net
+
+  tunnel-server:
+    build:
+      context: ..
+      dockerfile: tunnel-server/Dockerfile
+    container_name: naptunnel-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-naptunnel}
+      DB_USERNAME: ${DB_USERNAME:-naptunnel}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      NAPTUNNEL_BASE_DOMAIN: ${NAPTUNNEL_BASE_DOMAIN:-tunnel.codingnap.com}
+      NAPTUNNEL_PUBLIC_SCHEME: ${NAPTUNNEL_PUBLIC_SCHEME:-https}
+      NAPTUNNEL_PUBLIC_PORT: ${NAPTUNNEL_PUBLIC_PORT:-443}
+      NAPTUNNEL_ADMIN_KEY: ${NAPTUNNEL_ADMIN_KEY:?NAPTUNNEL_ADMIN_KEY must be set in .env}
+      NAPTUNNEL_AUTH_ENABLED: ${NAPTUNNEL_AUTH_ENABLED:-true}
+      NAPTUNNEL_REQUEST_TIMEOUT_MS: ${NAPTUNNEL_REQUEST_TIMEOUT_MS:-30000}
+      NAPTUNNEL_MAX_BODY_BYTES: ${NAPTUNNEL_MAX_BODY_BYTES:-26214400}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/_tunnel/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 25s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    networks:
+      - naptunnel-net
+
+  caddy:
+    build:
+      context: ./caddy
+      dockerfile: Dockerfile
+    container_name: naptunnel-caddy
+    restart: unless-stopped
+    depends_on:
+      tunnel-server:
+        condition: service_healthy
+    ports:
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      NAPTUNNEL_BASE_DOMAIN: ${NAPTUNNEL_BASE_DOMAIN:-tunnel.codingnap.com}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?CLOUDFLARE_API_TOKEN must be set in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL must be set in .env}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - naptunnel-net
+
+volumes:
+  pg_data:
+  caddy_data:
+  caddy_config:
+
+networks:
+  naptunnel-net:
+    driver: bridge

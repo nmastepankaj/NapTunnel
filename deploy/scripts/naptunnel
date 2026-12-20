@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [ -f "$HOME/.naptunnel/naptunnel-cli.jar" ]; then
+    JAR_PATH="$HOME/.naptunnel/naptunnel-cli.jar"
+elif [ -f "$SCRIPT_DIR/naptunnel-cli.jar" ]; then
+    JAR_PATH="$SCRIPT_DIR/naptunnel-cli.jar"
+elif [ -f "$SCRIPT_DIR/../../tunnel-cli/target/naptunnel-cli.jar" ]; then
+    JAR_PATH="$SCRIPT_DIR/../../tunnel-cli/target/naptunnel-cli.jar"
+else
+    echo "Error: naptunnel-cli.jar not found. Build with 'mvn package' or run install-cli.sh." >&2
+    exit 1
+fi
+
+JAVA_BIN="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+exec "$JAVA_BIN" -jar "$JAR_PATH" "$@"

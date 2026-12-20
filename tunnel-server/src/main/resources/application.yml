@@ -1,0 +1,41 @@
+server:
+  port: ${PORT:8080}
+
+spring:
+  application:
+    name: naptunnel-server
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/naptunnel}
+    username: ${DB_USERNAME:naptunnel}
+    password: ${DB_PASSWORD:naptunnel}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+naptunnel:
+  base-domain: ${NAPTUNNEL_BASE_DOMAIN:lvh.me}
+  public-scheme: ${NAPTUNNEL_PUBLIC_SCHEME:http}
+  public-port: ${NAPTUNNEL_PUBLIC_PORT:8080}
+  request-timeout-ms: ${NAPTUNNEL_REQUEST_TIMEOUT_MS:30000}
+  max-body-bytes: ${NAPTUNNEL_MAX_BODY_BYTES:26214400}
+  heartbeat-interval-ms: ${NAPTUNNEL_HEARTBEAT_INTERVAL_MS:20000}
+  admin-key: ${NAPTUNNEL_ADMIN_KEY:dev-admin-key-change-me}
+  auth-enabled: ${NAPTUNNEL_AUTH_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    com.codingnap.naptunnel: INFO
