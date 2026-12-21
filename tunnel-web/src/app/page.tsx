@@ -9,7 +9,7 @@ import {
   Download,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
-import { CLI_RELEASE_URL, TUNNEL_WS_URL } from "@/lib/api";
+import { TUNNEL_WS_URL } from "@/lib/api";
 
 export default function HomePage() {
   return (
@@ -56,7 +56,9 @@ export default function HomePage() {
                 Sign In with CodingNap
               </Link>
               <a
-                href={CLI_RELEASE_URL}
+                href="https://github.com/nmastepankaj/NapTunnel/releases/latest"
+                target="_blank"
+                rel="noreferrer"
                 className="inline-flex items-center gap-2 rounded-lg border border-zinc-800/80 px-4 py-2.5 text-sm font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
               >
                 <Download className="h-4 w-4" />
@@ -135,12 +137,12 @@ export default function HomePage() {
               <Terminal className="h-5 w-5" />
             </div>
             <h3 className="mt-4 text-base font-semibold text-white">
-              2. Authenticate the CLI
+              2. Install &amp; Authenticate CLI
             </h3>
             <p className="mt-2 text-sm leading-6 text-zinc-400">
-              Download <code className="text-zinc-200">naptunnel-cli.jar</code>{" "}
-              (requires Java 21+) and run{" "}
-              <code className="text-zinc-200">naptunnel auth</code> once.
+              Install the standalone <code className="text-zinc-200">naptunnel</code>{" "}
+              binary in one command (macOS, Linux, or Windows — no Java
+              required) and run <code className="text-zinc-200">naptunnel auth</code>.
             </p>
           </div>
 

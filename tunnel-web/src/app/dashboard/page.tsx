@@ -760,34 +760,67 @@ export default function DashboardPage() {
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                   <h2 className="text-base font-semibold text-white">
-                    Download NapTunnel CLI
+                    Install NapTunnel CLI
                   </h2>
                   <p className="mt-1 text-sm text-zinc-400">
-                    Requires Java 21 or newer. Single self-contained JAR.
+                    Standalone native binaries for macOS, Linux, and Windows —
+                    no Java installation required.
                   </p>
                 </div>
                 <a
-                  href={CLI_RELEASE_URL}
-                  className="inline-flex items-center gap-2 self-start rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                  href="https://github.com/nmastepankaj/NapTunnel/releases/latest"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 self-start rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-200 transition hover:bg-zinc-700"
                 >
                   <Download className="h-4 w-4" />
-                  Download naptunnel-cli.jar
+                  All Releases
                 </a>
               </div>
 
-              <div className="mt-6 space-y-4">
+              <div className="mt-6 space-y-5">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                      macOS / Linux (One-line install)
+                    </span>
+                    <CopyButton
+                      value="curl -fsSL https://naptunnel.codingnap.com/install.sh | sh"
+                      label="Copy"
+                    />
+                  </div>
+                  <pre className="mt-1.5 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3.5 font-mono text-xs text-emerald-300">
+                    curl -fsSL https://naptunnel.codingnap.com/install.sh | sh
+                  </pre>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                      Windows PowerShell (One-line install)
+                    </span>
+                    <CopyButton
+                      value="irm https://naptunnel.codingnap.com/install.ps1 | iex"
+                      label="Copy"
+                    />
+                  </div>
+                  <pre className="mt-1.5 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3.5 font-mono text-xs text-cyan-300">
+                    irm https://naptunnel.codingnap.com/install.ps1 | iex
+                  </pre>
+                </div>
+
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
                       1. Authenticate (using a key from the API Keys tab)
                     </span>
                     <CopyButton
-                      value={`java -jar naptunnel-cli.jar auth <YOUR_API_KEY> --server ${TUNNEL_WS_URL}`}
+                      value={`naptunnel auth <YOUR_API_KEY> --server ${TUNNEL_WS_URL}`}
                       label="Copy"
                     />
                   </div>
                   <pre className="mt-1.5 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3.5 font-mono text-xs text-zinc-200">
-                    {`java -jar naptunnel-cli.jar auth <YOUR_API_KEY> --server ${TUNNEL_WS_URL}`}
+                    {`naptunnel auth <YOUR_API_KEY> --server ${TUNNEL_WS_URL}`}
                   </pre>
                 </div>
 
@@ -796,15 +829,23 @@ export default function DashboardPage() {
                     <span className="text-xs font-medium uppercase tracking-wider text-zinc-400">
                       2. Expose a local port
                     </span>
-                    <CopyButton
-                      value="java -jar naptunnel-cli.jar http 3000"
-                      label="Copy"
-                    />
+                    <CopyButton value="naptunnel http 3000" label="Copy" />
                   </div>
                   <pre className="mt-1.5 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3.5 font-mono text-xs text-zinc-200">
-                    {`# Random subdomain\njava -jar naptunnel-cli.jar http 3000\n\n# Or with a reserved subdomain\njava -jar naptunnel-cli.jar http 3000 --subdomain myapp`}
+                    {`# Random subdomain\nnaptunnel http 3000\n\n# Or with a reserved subdomain\nnaptunnel http 3000 --subdomain myapp`}
                   </pre>
                 </div>
+
+                <p className="text-xs text-zinc-500">
+                  Need the universal JAR instead (e.g. Linux ARM64)?{" "}
+                  <a
+                    href={CLI_RELEASE_URL}
+                    className="text-indigo-400 underline underline-offset-4 hover:text-indigo-300"
+                  >
+                    Download naptunnel-cli.jar
+                  </a>{" "}
+                  (requires Java 21+).
+                </p>
               </div>
             </div>
           </section>
