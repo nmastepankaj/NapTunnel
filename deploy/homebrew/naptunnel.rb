@@ -6,7 +6,7 @@
 class Naptunnel < Formula
   desc "Expose localhost to the world over automatic HTTPS tunnels"
   homepage "https://naptunnel.codingnap.com"
-  version "0.2.0"
+  version "0.2.1"
 
   on_macos do
     if Hardware::CPU.arm?
