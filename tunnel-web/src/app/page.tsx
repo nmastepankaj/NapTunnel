@@ -12,8 +12,33 @@ import { Navbar } from "@/components/Navbar";
 import { TUNNEL_WS_URL } from "@/lib/api";
 
 export default function HomePage() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "NapTunnel",
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "macOS, Linux, Windows",
+    url: "https://naptunnel.codingnap.com",
+    description:
+      "Expose localhost to the internet over automatic wildcard HTTPS tunnels (*.tunnel.codingnap.com) using a standalone native CLI.",
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "CodingNap",
+      url: "https://codingnap.com",
+    },
+  };
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <Navbar />
 
       {/* Hero */}
@@ -55,15 +80,13 @@ export default function HomePage() {
               >
                 Sign In with CodingNap
               </Link>
-              <a
-                href="https://github.com/nmastepankaj/NapTunnel/releases/latest"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-800/80 px-4 py-2.5 text-sm font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
+              <Link
+                href="/docs"
+                className="inline-flex items-center gap-2 rounded-lg border border-zinc-800/80 px-4 py-2.5 text-sm font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
               >
                 <Download className="h-4 w-4" />
-                Download CLI
-              </a>
+                Docs &amp; Install
+              </Link>
             </div>
           </div>
 
@@ -179,15 +202,32 @@ export default function HomePage() {
       </section>
 
       <footer className="border-t border-zinc-900 py-8 text-center text-xs text-zinc-500">
-        NapTunnel · Built by{" "}
-        <a
-          href="https://codingnap.com"
-          target="_blank"
-          rel="noreferrer"
-          className="text-zinc-400 underline-offset-4 hover:text-zinc-200 hover:underline"
-        >
-          CodingNap
-        </a>
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <span>
+            NapTunnel · Built by{" "}
+            <a
+              href="https://codingnap.com"
+              target="_blank"
+              rel="noreferrer"
+              className="text-zinc-400 underline-offset-4 hover:text-zinc-200 hover:underline"
+            >
+              CodingNap
+            </a>
+          </span>
+          <span>·</span>
+          <Link href="/docs" className="text-zinc-400 hover:text-zinc-200">
+            Documentation
+          </Link>
+          <span>·</span>
+          <a
+            href="https://github.com/nmastepankaj/NapTunnel"
+            target="_blank"
+            rel="noreferrer"
+            className="text-zinc-400 hover:text-zinc-200"
+          >
+            GitHub
+          </a>
+        </div>
       </footer>
     </div>
   );

@@ -49,6 +49,7 @@ export function clearTokens() {
 function extractErrorMessage(payload: unknown, fallback: string): string {
   if (!payload || typeof payload !== "object") return fallback;
   const obj = payload as Record<string, unknown>;
+  if (typeof obj.msg === "string" && obj.msg.trim()) return obj.msg;
   if (typeof obj.message === "string" && obj.message.trim()) return obj.message;
   if (typeof obj.detail === "string" && obj.detail.trim()) return obj.detail;
   if (typeof obj.error === "string" && obj.error.trim()) return obj.error;
@@ -121,6 +122,37 @@ export async function registerWithCodingNap(
     message: extractErrorMessage(
       data,
       "Account created! Check your email to verify your CodingNap account, then sign in."
+    ),
+  };
+}
+
+export async function requestPasswordReset(
+  email: string
+): Promise<{ message: string }> {
+  const res = await fetch(
+    `${CODINGNAP_API_URL}/api/reader/account/password_reset`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim() }),
+    }
+  );
+
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(
+      extractErrorMessage(
+        data,
+        "Could not send password reset email. Please verify your email address."
+      ),
+      res.status
+    );
+  }
+
+  return {
+    message: extractErrorMessage(
+      data,
+      "Password reset link sent! Check your inbox and follow the link to reset your password."
     ),
   };
 }
