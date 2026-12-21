@@ -64,7 +64,7 @@ export async function loginWithCodingNap(
   email: string,
   password: string
 ): Promise<{ access: string; refresh?: string }> {
-  const res = await fetch(`${CODINGNAP_API_URL}/reader/account/login`, {
+  const res = await fetch(`${CODINGNAP_API_URL}/api/reader/account/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email: email.trim(), password }),
@@ -99,7 +99,7 @@ export async function registerWithCodingNap(
   email: string,
   password: string
 ): Promise<{ message: string }> {
-  const res = await fetch(`${CODINGNAP_API_URL}/reader/account/register`, {
+  const res = await fetch(`${CODINGNAP_API_URL}/api/reader/account/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
