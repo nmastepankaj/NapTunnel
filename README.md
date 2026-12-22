@@ -36,6 +36,8 @@ Standalone native binaries are built automatically via GraalVM Native Image on e
 
 ## Repository Architecture
 
+> See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full architecture diagrams, binary wire protocol spec, request lifecycle, database ERD, and deployment topology.
+
 | Module / Path | Stack | Responsibility |
 | :--- | :--- | :--- |
 | **`tunnel-common/`** | Java 21, Jackson | Zero-Spring shared library defining the binary-safe, 64 KB chunked WebSocket framing protocol (`FrameCodec`, `FrameType`, `HeaderFilter`, DTO records). |
