@@ -10,6 +10,7 @@ import com.codingnap.naptunnel.server.persistence.service.AccountQuotaService;
 import com.codingnap.naptunnel.server.persistence.service.ApiKeyService;
 import com.codingnap.naptunnel.server.persistence.service.SessionAuditService;
 import com.codingnap.naptunnel.server.persistence.service.SubdomainService;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -85,6 +87,28 @@ public class UserApiController {
     ) {
     }
 
+    public record PaginatedLogsResponse(
+            List<RequestLogEntity> items,
+            int page,
+            int size,
+            long totalElements,
+            int totalPages,
+            boolean hasNext,
+            boolean hasPrevious
+    ) {
+        public static PaginatedLogsResponse from(Page<RequestLogEntity> page) {
+            return new PaginatedLogsResponse(
+                    page.getContent(),
+                    page.getNumber(),
+                    page.getSize(),
+                    page.getTotalElements(),
+                    page.getTotalPages(),
+                    page.hasNext(),
+                    page.hasPrevious()
+            );
+        }
+    }
+
     @GetMapping("/me")
     public Map<String, Object> me(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
@@ -95,17 +119,18 @@ public class UserApiController {
         long usedSubdomains = subdomainService.countByApiKeyIds(keyIds);
         TunnelProperties.RateLimit rl = properties.effectiveRateLimit();
 
-        return Map.of(
-                "userId", user.userId(),
-                "username", user.username(),
-                "name", user.name(),
-                "baseDomain", properties.baseDomain(),
-                "maxSubdomains", quota.getMaxSubdomains(),
-                "usedSubdomains", usedSubdomains,
-                "defaultMaxTunnelsPerKey", 3,
-                "defaultRateLimitRpm", rl.proxyKeyRpm(),
-                "visitorRateLimitRpm", rl.proxyIpRpm(),
-                "maxBodyBytes", properties.maxBodyBytes()
+        return Map.ofEntries(
+                Map.entry("userId", user.userId()),
+                Map.entry("username", user.username()),
+                Map.entry("name", user.name()),
+                Map.entry("baseDomain", properties.baseDomain()),
+                Map.entry("maxSubdomains", quota.getMaxSubdomains()),
+                Map.entry("usedSubdomains", usedSubdomains),
+                Map.entry("defaultMaxTunnelsPerKey", 3),
+                Map.entry("defaultRateLimitRpm", rl.proxyKeyRpm()),
+                Map.entry("visitorRateLimitRpm", rl.proxyIpRpm()),
+                Map.entry("maxBodyBytes", properties.maxBodyBytes()),
+                Map.entry("logRetentionDays", properties.effectiveLogRetentionDays())
         );
     }
 
@@ -215,13 +240,16 @@ public class UserApiController {
     }
 
     @GetMapping("/sessions/{sessionId}/logs")
-    public List<RequestLogEntity> listSessionLogs(
+    public PaginatedLogsResponse listSessionLogs(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
-            @PathVariable UUID sessionId
+            @PathVariable UUID sessionId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size
     ) {
         JwtTokenVerifier.AuthenticatedUser user = jwtVerifier.verifyBearerHeader(authHeader);
         List<UUID> keyIds = apiKeyService.listKeyIdsByOwner(user.userId());
-        return sessionAuditService.listLogsForOwnedSession(sessionId, keyIds)
+        return sessionAuditService.listLogsForOwnedSession(sessionId, keyIds, page, size)
+                .map(PaginatedLogsResponse::from)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tunnel session not found"));
     }
 }

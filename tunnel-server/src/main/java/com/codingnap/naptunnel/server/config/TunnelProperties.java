@@ -18,6 +18,7 @@ public record TunnelProperties(
         String jwtSecret,
         String corsAllowedOrigins,
         Integer defaultMaxSubdomains,
+        Integer logRetentionDays,
         RateLimit rateLimit
 ) {
     public record RateLimit(
@@ -38,8 +39,8 @@ public record TunnelProperties(
         public static RateLimit defaults() {
             return new RateLimit(
                     true, "redis", true,
-                    120, 40,
-                    600, 120,
+                    5000, 500,
+                    5000, 500,
                     20, 10,
                     60, 20,
                     30, 10
@@ -49,6 +50,10 @@ public record TunnelProperties(
 
     public int effectiveDefaultMaxSubdomains() {
         return (defaultMaxSubdomains != null && defaultMaxSubdomains > 0) ? defaultMaxSubdomains : 10;
+    }
+
+    public int effectiveLogRetentionDays() {
+        return (logRetentionDays != null && logRetentionDays > 0) ? logRetentionDays : 7;
     }
 
     public RateLimit effectiveRateLimit() {

@@ -342,14 +342,14 @@ export default function DocsPage() {
                     <td className="px-4 py-3 text-xs text-zinc-400">Create separate keys for multiple machines or services.</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-medium text-white">Public Proxy (per API key)</td>
-                    <td className="px-4 py-3 font-mono text-xs text-emerald-300">600 req/min (burst 120)</td>
-                    <td className="px-4 py-3 text-xs text-zinc-400">Customizable per API key via Redis token bucket.</td>
+                    <td className="px-4 py-3 font-medium text-white">Public Proxy Throughput</td>
+                    <td className="px-4 py-3 font-mono text-xs text-emerald-300">5,000 req/min (burst 500)</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">Enforced via distributed Redis token bucket; customizable per API key.</td>
                   </tr>
                   <tr>
-                    <td className="px-4 py-3 font-medium text-white">Public Proxy (per visitor IP)</td>
-                    <td className="px-4 py-3 font-mono text-xs text-emerald-300">120 req/min (burst 40)</td>
-                    <td className="px-4 py-3 text-xs text-zinc-400">Prevents a single caller from saturating your tunnel.</td>
+                    <td className="px-4 py-3 font-medium text-white">Request Log Retention</td>
+                    <td className="px-4 py-3 font-mono text-xs text-cyan-300">7 days (paginated)</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">Browse all session logs with page/size pagination; logs older than 7 days are purged automatically.</td>
                   </tr>
                   <tr>
                     <td className="px-4 py-3 font-medium text-white">Max Request Payload</td>

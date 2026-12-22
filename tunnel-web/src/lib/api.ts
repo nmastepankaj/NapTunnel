@@ -200,6 +200,7 @@ export interface UserProfile {
   defaultRateLimitRpm?: number;
   visitorRateLimitRpm?: number;
   maxBodyBytes?: number;
+  logRetentionDays?: number;
 }
 
 export interface ApiKeySummary {
@@ -256,6 +257,16 @@ export interface RequestLogItem {
   createdAt: string;
 }
 
+export interface PaginatedLogsResponse {
+  items: RequestLogItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+}
+
 export function getMe(): Promise<UserProfile> {
   return tunnelFetch<UserProfile>("/_tunnel/api/me");
 }
@@ -303,8 +314,12 @@ export function listSessions(): Promise<TunnelSessionSummary[]> {
   return tunnelFetch<TunnelSessionSummary[]>("/_tunnel/api/sessions");
 }
 
-export function listSessionLogs(sessionId: string): Promise<RequestLogItem[]> {
-  return tunnelFetch<RequestLogItem[]>(
-    `/_tunnel/api/sessions/${encodeURIComponent(sessionId)}/logs`
+export function listSessionLogs(
+  sessionId: string,
+  page = 0,
+  size = 25
+): Promise<PaginatedLogsResponse> {
+  return tunnelFetch<PaginatedLogsResponse>(
+    `/_tunnel/api/sessions/${encodeURIComponent(sessionId)}/logs?page=${page}&size=${size}`
   );
 }

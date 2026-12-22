@@ -1,5 +1,6 @@
 package com.codingnap.naptunnel.server.persistence.service;
 
+import com.codingnap.naptunnel.server.config.TunnelProperties;
 import com.codingnap.naptunnel.server.persistence.entity.RequestLogEntity;
 import com.codingnap.naptunnel.server.persistence.entity.TunnelSessionEntity;
 import com.codingnap.naptunnel.server.persistence.repository.RequestLogRepository;
@@ -8,10 +9,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -25,13 +30,16 @@ public class SessionAuditService {
 
     private final TunnelSessionRepository sessionRepository;
     private final RequestLogRepository requestLogRepository;
+    private final TunnelProperties properties;
 
     public SessionAuditService(
             TunnelSessionRepository sessionRepository,
-            RequestLogRepository requestLogRepository
+            RequestLogRepository requestLogRepository,
+            TunnelProperties properties
     ) {
         this.sessionRepository = sessionRepository;
         this.requestLogRepository = requestLogRepository;
+        this.properties = properties;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -101,18 +109,41 @@ public class SessionAuditService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<List<RequestLogEntity>> listLogsForOwnedSession(UUID sessionId, Collection<UUID> apiKeyIds) {
+    public Optional<Page<RequestLogEntity>> listLogsForOwnedSession(
+            UUID sessionId,
+            Collection<UUID> apiKeyIds,
+            int page,
+            int size
+    ) {
         if (apiKeyIds == null || apiKeyIds.isEmpty()) {
             return Optional.empty();
         }
         if (sessionRepository.findByIdAndApiKeyIdIn(sessionId, apiKeyIds).isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(requestLogRepository.findTop100BySessionIdOrderByCreatedAtDesc(sessionId));
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        return Optional.of(requestLogRepository.findBySessionIdOrderByCreatedAtDesc(
+                sessionId, PageRequest.of(safePage, safeSize)));
     }
 
     @Transactional(readOnly = true)
-    public List<RequestLogEntity> listLogsForSession(UUID sessionId) {
-        return requestLogRepository.findTop100BySessionIdOrderByCreatedAtDesc(sessionId);
+    public Page<RequestLogEntity> listLogsForSession(UUID sessionId, int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+        return requestLogRepository.findBySessionIdOrderByCreatedAtDesc(
+                sessionId, PageRequest.of(safePage, safeSize));
+    }
+
+    @Scheduled(cron = "${naptunnel.log-cleanup-cron:0 0 1 * * *}", zone = "UTC")
+    @Transactional
+    public int purgeExpiredRequestLogs() {
+        int retentionDays = properties.effectiveLogRetentionDays();
+        Instant cutoff = Instant.now().minus(Duration.ofDays(retentionDays));
+        int deleted = requestLogRepository.deleteByCreatedAtBefore(cutoff);
+        if (deleted > 0) {
+            log.info("Purged {} request_logs older than {} days (before {})", deleted, retentionDays, cutoff);
+        }
+        return deleted;
     }
 }

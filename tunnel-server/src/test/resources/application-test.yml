@@ -27,14 +27,15 @@ naptunnel:
   jwt-secret: test-codingnap-jwt-secret-key-for-hs256
   cors-allowed-origins: http://localhost:3000,https://naptunnel.codingnap.com
   default-max-subdomains: 10
+  log-retention-days: 7
   rate-limit:
     enabled: true
     store: memory
     fail-open: true
-    proxy-ip-rpm: 120
-    proxy-ip-burst: 40
-    proxy-key-rpm: 600
-    proxy-key-burst: 120
+    proxy-ip-rpm: 5000
+    proxy-ip-burst: 500
+    proxy-key-rpm: 5000
+    proxy-key-burst: 500
     ws-handshake-rpm: 60
     ws-handshake-burst: 30
     user-api-rpm: 120

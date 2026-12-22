@@ -59,9 +59,10 @@ Standalone native binaries are built automatically via GraalVM Native Image on e
 
 ### Distributed Rate Limiting (Redis 7)
 NapTunnel enforces atomic token-bucket rate limiting via Redis (`token_bucket.lua`, with automatic in-memory fallback when `fail-open=true`) across all three ingress surfaces and returns `429 Too Many Requests` with `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` headers:
-- **Public Tunnel Proxy (`*.tunnel.codingnap.com`):** Per visitor IP (`120 RPM`, burst `40`) and per API key (`600 RPM`, burst `120`, or per-key `rate_limit_rpm`).
+- **Public Tunnel Proxy (`*.tunnel.codingnap.com`):** Up to `5,000 RPM` (burst `500`) per API key and visitor IP, customizable per API key via `rate_limit_rpm`.
 - **WebSocket Handshakes (`/_tunnel/connect`):** Per client IP (`20 RPM`, burst `10`) evaluated before DB lookup.
 - **Control-Plane APIs:** User API `/_tunnel/api/**` (`60 RPM`, burst `20`) and Admin API `/_tunnel/admin/**` (`30 RPM`, burst `10`).
+- **Log Retention & Pagination:** Request logs are paginated (`?page=0&size=25`) and automatically purged after **7 days** (`NAPTUNNEL_LOG_RETENTION_DAYS`).
 - Configurable via `NAPTUNNEL_RATE_LIMIT_*` environment variables in `deploy/docker-compose.yml`.
 
 ---

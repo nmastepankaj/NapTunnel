@@ -23,7 +23,7 @@ import {
   ApiKeySummary,
   CLI_RELEASE_URL,
   CreatedApiKey,
-  RequestLogItem,
+  PaginatedLogsResponse,
   SubdomainSummary,
   TUNNEL_WS_URL,
   TunnelSessionSummary,
@@ -83,11 +83,12 @@ export default function DashboardPage() {
   const [selectedKeyId, setSelectedKeyId] = useState("");
   const [reservingSubdomain, setReservingSubdomain] = useState(false);
 
-  // Request logs drawer
+  // Request logs drawer (paginated)
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null
   );
-  const [sessionLogs, setSessionLogs] = useState<RequestLogItem[]>([]);
+  const [logsPage, setLogsPage] = useState<PaginatedLogsResponse | null>(null);
+  const [logsPageSize, setLogsPageSize] = useState<number>(25);
   const [loadingLogs, setLoadingLogs] = useState(false);
 
   const loadAll = useCallback(
@@ -199,12 +200,16 @@ export default function DashboardPage() {
     }
   };
 
-  const handleInspectLogs = async (sessionId: string) => {
+  const handleInspectLogs = async (
+    sessionId: string,
+    page = 0,
+    size = logsPageSize
+  ) => {
     setSelectedSessionId(sessionId);
     setLoadingLogs(true);
     try {
-      const logs = await listSessionLogs(sessionId);
-      setSessionLogs(logs);
+      const data = await listSessionLogs(sessionId, page, size);
+      setLogsPage(data);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load request logs"
@@ -220,9 +225,9 @@ export default function DashboardPage() {
   const maxSubdomains = user?.maxSubdomains ?? 10;
   const subdomainLimitReached = subdomains.length >= maxSubdomains;
   const subdomainPct = Math.min(100, Math.round((subdomains.length / Math.max(1, maxSubdomains)) * 100));
-  const defaultRateLimitRpm = user?.defaultRateLimitRpm ?? 600;
-  const visitorRateLimitRpm = user?.visitorRateLimitRpm ?? 120;
+  const defaultRateLimitRpm = user?.defaultRateLimitRpm ?? 5000;
   const maxBodyMb = Math.round((user?.maxBodyBytes ?? 26214400) / (1024 * 1024));
+  const logRetentionDays = user?.logRetentionDays ?? 7;
 
   if (loading) {
     return (
@@ -326,12 +331,18 @@ export default function DashboardPage() {
             concurrent tunnels / key
           </span>
           <span>
-            <strong className="text-zinc-200">{defaultRateLimitRpm}</strong>{" "}
-            req/min per key ({visitorRateLimitRpm}/min per visitor IP)
+            <strong className="text-zinc-200">
+              {defaultRateLimitRpm.toLocaleString()}
+            </strong>{" "}
+            req/min per key
           </span>
           <span>
             <strong className="text-zinc-200">{maxBodyMb} MB</strong> max
             payload
+          </span>
+          <span>
+            <strong className="text-zinc-200">{logRetentionDays}-day</strong>{" "}
+            paginated log retention
           </span>
         </div>
 
@@ -750,22 +761,54 @@ export default function DashboardPage() {
 
             {selectedSessionId && (
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-white">
-                    Recent Requests for Session{" "}
-                    <span className="font-mono text-xs text-zinc-400">
-                      {selectedSessionId.slice(0, 8)}…
-                    </span>
-                  </h3>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-white">
+                      Request Logs for Session{" "}
+                      <span className="font-mono text-xs text-zinc-400">
+                        {selectedSessionId.slice(0, 8)}…
+                      </span>
+                    </h3>
+                    <p className="mt-0.5 text-xs text-zinc-500">
+                      {logsPage
+                        ? `${logsPage.totalElements.toLocaleString()} total request${
+                            logsPage.totalElements === 1 ? "" : "s"
+                          } · logs retained for ${logRetentionDays} days`
+                        : `Logs retained for ${logRetentionDays} days`}
+                    </p>
+                  </div>
                   <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Logs per page"
+                      value={logsPageSize}
+                      onChange={(e) => {
+                        const nextSize = Number(e.target.value);
+                        setLogsPageSize(nextSize);
+                        handleInspectLogs(selectedSessionId, 0, nextSize);
+                      }}
+                      className="rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-300 outline-none"
+                    >
+                      <option value={25}>25 / page</option>
+                      <option value={50}>50 / page</option>
+                      <option value={100}>100 / page</option>
+                    </select>
                     <button
-                      onClick={() => handleInspectLogs(selectedSessionId)}
+                      onClick={() =>
+                        handleInspectLogs(
+                          selectedSessionId,
+                          logsPage?.page ?? 0,
+                          logsPageSize
+                        )
+                      }
                       className="rounded-md border border-zinc-700 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
                     >
-                      Reload Logs
+                      Reload
                     </button>
                     <button
-                      onClick={() => setSelectedSessionId(null)}
+                      onClick={() => {
+                        setSelectedSessionId(null);
+                        setLogsPage(null);
+                      }}
                       className="text-zinc-400 hover:text-zinc-200"
                     >
                       <X className="h-4 w-4" />
@@ -777,51 +820,96 @@ export default function DashboardPage() {
                   <div className="flex justify-center py-8">
                     <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
                   </div>
-                ) : sessionLogs.length === 0 ? (
+                ) : !logsPage || logsPage.items.length === 0 ? (
                   <p className="py-6 text-center text-sm text-zinc-400">
                     No HTTP requests recorded for this session yet.
                   </p>
                 ) : (
-                  <div className="mt-4 overflow-x-auto">
-                    <table className="w-full text-left font-mono text-xs">
-                      <thead className="border-b border-zinc-800 text-zinc-400">
-                        <tr>
-                          <th className="py-2 pr-4">Method</th>
-                          <th className="py-2 pr-4">Path</th>
-                          <th className="py-2 pr-4">Status</th>
-                          <th className="py-2 pr-4">Latency</th>
-                          <th className="py-2 pr-4">Time</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-zinc-800/70">
-                        {sessionLogs.map((log) => (
-                          <tr key={log.id}>
-                            <td className="py-2 pr-4 font-semibold text-zinc-200">
-                              {log.method}
-                            </td>
-                            <td className="max-w-md truncate py-2 pr-4 text-zinc-300">
-                              {log.path}
-                            </td>
-                            <td className="py-2 pr-4">
-                              <span
-                                className={`rounded px-1.5 py-0.5 ${statusBadge(
-                                  log.statusCode
-                                )}`}
-                              >
-                                {log.statusCode ?? "ERR"}
-                              </span>
-                            </td>
-                            <td className="py-2 pr-4 text-zinc-400">
-                              {log.durationMs}ms
-                            </td>
-                            <td className="py-2 pr-4 text-zinc-500">
-                              {formatDate(log.createdAt)}
-                            </td>
+                  <>
+                    <div className="mt-4 overflow-x-auto">
+                      <table className="w-full text-left font-mono text-xs">
+                        <thead className="border-b border-zinc-800 text-zinc-400">
+                          <tr>
+                            <th className="py-2 pr-4">Method</th>
+                            <th className="py-2 pr-4">Path</th>
+                            <th className="py-2 pr-4">Status</th>
+                            <th className="py-2 pr-4">Latency</th>
+                            <th className="py-2 pr-4">Time</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-800/70">
+                          {logsPage.items.map((log) => (
+                            <tr key={log.id}>
+                              <td className="py-2 pr-4 font-semibold text-zinc-200">
+                                {log.method}
+                              </td>
+                              <td className="max-w-md truncate py-2 pr-4 text-zinc-300">
+                                {log.path}
+                              </td>
+                              <td className="py-2 pr-4">
+                                <span
+                                  className={`rounded px-1.5 py-0.5 ${statusBadge(
+                                    log.statusCode
+                                  )}`}
+                                >
+                                  {log.statusCode ?? "ERR"}
+                                </span>
+                              </td>
+                              <td className="py-2 pr-4 text-zinc-400">
+                                {log.durationMs}ms
+                              </td>
+                              <td className="py-2 pr-4 text-zinc-500">
+                                {formatDate(log.createdAt)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {logsPage.totalPages > 1 && (
+                      <div className="mt-4 flex items-center justify-between border-t border-zinc-800 pt-3 text-xs text-zinc-400">
+                        <span>
+                          Page{" "}
+                          <strong className="text-zinc-200">
+                            {logsPage.page + 1}
+                          </strong>{" "}
+                          of{" "}
+                          <strong className="text-zinc-200">
+                            {logsPage.totalPages}
+                          </strong>
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <button
+                            disabled={!logsPage.hasPrevious || loadingLogs}
+                            onClick={() =>
+                              handleInspectLogs(
+                                selectedSessionId,
+                                logsPage.page - 1,
+                                logsPageSize
+                              )
+                            }
+                            className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1 text-zinc-200 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            Previous
+                          </button>
+                          <button
+                            disabled={!logsPage.hasNext || loadingLogs}
+                            onClick={() =>
+                              handleInspectLogs(
+                                selectedSessionId,
+                                logsPage.page + 1,
+                                logsPageSize
+                              )
+                            }
+                            className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-1 text-zinc-200 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}

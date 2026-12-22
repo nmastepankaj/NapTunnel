@@ -2,9 +2,13 @@ package com.codingnap.naptunnel.server.api;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
+import com.codingnap.naptunnel.server.persistence.entity.RequestLogEntity;
+import com.codingnap.naptunnel.server.persistence.repository.RequestLogRepository;
+import com.codingnap.naptunnel.server.persistence.service.SessionAuditService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
@@ -13,10 +17,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -28,6 +35,12 @@ class UserApiIntegrationTest {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private SessionAuditService sessionAuditService;
+
+    @Autowired
+    private RequestLogRepository requestLogRepository;
 
     private String mintCodingNapJwt(long userId, String username, String name, String tokenType) {
         return JWT.create()
@@ -219,5 +232,68 @@ class UserApiIntegrationTest {
                         .POST(HttpRequest.BodyPublishers.ofString("{\"subdomain\":\"carol3\",\"apiKeyId\":\"" + key2Id + "\"}"))
                         .build(),
                 HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
+
+    @Test
+    void paginatesRequestLogsAndPurgesOlderThanSevenDays() throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        String apiBase = "http://127.0.0.1:" + port + "/_tunnel/api";
+        String daveJwt = mintCodingNapJwt(404L, "dave", "Dave", "access");
+
+        // 1. Create an API key and open a session for Dave
+        HttpResponse<String> keyRes = client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/keys"))
+                        .header("Authorization", "Bearer " + daveJwt)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"dave-key\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        UUID keyId = UUID.fromString(MAPPER.readTree(keyRes.body()).get("id").asText());
+        UUID sessionId = UUID.randomUUID();
+        sessionAuditService.recordSessionOpened(sessionId, keyId, "davelogs", 3000, "127.0.0.1");
+
+        // 2. Insert 5 recent logs + 2 expired logs (8 days old)
+        Instant now = Instant.now();
+        for (int i = 1; i <= 5; i++) {
+            RequestLogEntity recent = new RequestLogEntity(
+                    sessionId, UUID.randomUUID(), "GET", "/recent/" + i, 200, 0, 10, 5, "127.0.0.1");
+            recent.setCreatedAt(now.minusSeconds(60L - i));
+            requestLogRepository.save(recent);
+        }
+        for (int i = 1; i <= 2; i++) {
+            RequestLogEntity old = new RequestLogEntity(
+                    sessionId, UUID.randomUUID(), "GET", "/old/" + i, 200, 0, 10, 5, "127.0.0.1");
+            old.setCreatedAt(now.minus(Duration.ofDays(8)));
+            requestLogRepository.save(old);
+        }
+
+        // 3. Purge logs older than 7 days -> removes exactly the 2 expired logs
+        int purged = sessionAuditService.purgeExpiredRequestLogs();
+        assertEquals(2, purged);
+
+        // 4. Paginate remaining 5 logs with size=2
+        HttpResponse<String> page0Res = client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/sessions/" + sessionId + "/logs?page=0&size=2"))
+                        .header("Authorization", "Bearer " + daveJwt)
+                        .GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, page0Res.statusCode());
+        JsonNode p0 = MAPPER.readTree(page0Res.body());
+        assertEquals(2, p0.get("items").size());
+        assertEquals(5, p0.get("totalElements").asInt());
+        assertEquals(3, p0.get("totalPages").asInt());
+        assertTrue(p0.get("hasNext").asBoolean());
+        assertFalse(p0.get("hasPrevious").asBoolean());
+
+        HttpResponse<String> page2Res = client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/sessions/" + sessionId + "/logs?page=2&size=2"))
+                        .header("Authorization", "Bearer " + daveJwt)
+                        .GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, page2Res.statusCode());
+        JsonNode p2 = MAPPER.readTree(page2Res.body());
+        assertEquals(1, p2.get("items").size());
+        assertFalse(p2.get("hasNext").asBoolean());
+        assertTrue(p2.get("hasPrevious").asBoolean());
     }
 }

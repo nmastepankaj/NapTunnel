@@ -38,14 +38,16 @@ naptunnel:
   jwt-secret: ${NAPTUNNEL_JWT_SECRET:}
   cors-allowed-origins: ${NAPTUNNEL_CORS_ALLOWED_ORIGINS:http://localhost:3000,https://naptunnel.codingnap.com,https://codingnap.com,https://www.codingnap.com,https://*.vercel.app}
   default-max-subdomains: ${NAPTUNNEL_DEFAULT_MAX_SUBDOMAINS:10}
+  log-retention-days: ${NAPTUNNEL_LOG_RETENTION_DAYS:7}
+  log-cleanup-cron: ${NAPTUNNEL_LOG_CLEANUP_CRON:0 0 1 * * *}
   rate-limit:
     enabled: ${NAPTUNNEL_RATE_LIMIT_ENABLED:true}
     store: ${NAPTUNNEL_RATE_LIMIT_STORE:redis}
     fail-open: ${NAPTUNNEL_RATE_LIMIT_FAIL_OPEN:true}
-    proxy-ip-rpm: ${NAPTUNNEL_RATE_LIMIT_PROXY_IP_RPM:120}
-    proxy-ip-burst: ${NAPTUNNEL_RATE_LIMIT_PROXY_IP_BURST:40}
-    proxy-key-rpm: ${NAPTUNNEL_RATE_LIMIT_PROXY_KEY_RPM:600}
-    proxy-key-burst: ${NAPTUNNEL_RATE_LIMIT_PROXY_KEY_BURST:120}
+    proxy-ip-rpm: ${NAPTUNNEL_RATE_LIMIT_PROXY_IP_RPM:5000}
+    proxy-ip-burst: ${NAPTUNNEL_RATE_LIMIT_PROXY_IP_BURST:500}
+    proxy-key-rpm: ${NAPTUNNEL_RATE_LIMIT_PROXY_KEY_RPM:5000}
+    proxy-key-burst: ${NAPTUNNEL_RATE_LIMIT_PROXY_KEY_BURST:500}
     ws-handshake-rpm: ${NAPTUNNEL_RATE_LIMIT_WS_RPM:20}
     ws-handshake-burst: ${NAPTUNNEL_RATE_LIMIT_WS_BURST:10}
     user-api-rpm: ${NAPTUNNEL_RATE_LIMIT_USER_API_RPM:60}

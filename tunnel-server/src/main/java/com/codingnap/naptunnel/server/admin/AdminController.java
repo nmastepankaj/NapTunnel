@@ -1,5 +1,6 @@
 package com.codingnap.naptunnel.server.admin;
 
+import com.codingnap.naptunnel.server.api.UserApiController;
 import com.codingnap.naptunnel.server.config.TunnelProperties;
 import com.codingnap.naptunnel.server.persistence.entity.AccountQuotaEntity;
 import com.codingnap.naptunnel.server.persistence.entity.ApiKeyEntity;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -185,12 +187,15 @@ public class AdminController {
     }
 
     @GetMapping("/sessions/{sessionId}/logs")
-    public List<RequestLogEntity> listSessionLogs(
+    public UserApiController.PaginatedLogsResponse listSessionLogs(
             @RequestHeader(value = ADMIN_KEY_HEADER, required = false) String adminKey,
-            @PathVariable UUID sessionId
+            @PathVariable UUID sessionId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size
     ) {
         requireAdmin(adminKey);
-        return sessionAuditService.listLogsForSession(sessionId);
+        return UserApiController.PaginatedLogsResponse.from(
+                sessionAuditService.listLogsForSession(sessionId, page, size));
     }
 
     @GetMapping("/accounts/quotas")

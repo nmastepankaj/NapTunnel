@@ -260,17 +260,17 @@ export default function HomePage() {
               <div className="flex items-center justify-between">
                 <Gauge className="h-5 w-5 text-emerald-400" />
                 <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">
-                  600 req/min
+                  5,000 req/min
                 </span>
               </div>
               <h3 className="mt-4 text-base font-semibold text-white">
-                Burst-Friendly Throughput
+                High-Throughput Rate Limit
               </h3>
               <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                <strong className="text-zinc-200">600 req/min</strong> per API key
-                (burst 120) and <strong className="text-zinc-200">120 req/min</strong>{" "}
-                per visitor IP with standard{" "}
-                <code className="text-zinc-200">X-RateLimit-*</code> headers.
+                Up to <strong className="text-zinc-200">5,000 req/min</strong>{" "}
+                (burst 500) powered by a distributed Redis token bucket with
+                standard <code className="text-zinc-200">X-RateLimit-*</code>{" "}
+                headers.
               </p>
             </div>
 
@@ -311,15 +311,16 @@ export default function HomePage() {
               <div className="flex items-center justify-between">
                 <Terminal className="h-5 w-5 text-indigo-400" />
                 <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 font-mono text-xs font-semibold text-zinc-300">
-                  Zero Java
+                  7-Day Logs
                 </span>
               </div>
               <h3 className="mt-4 text-base font-semibold text-white">
-                Native CLI &amp; Request Inspector
+                Native CLI &amp; Paginated Logs
               </h3>
               <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-                Standalone native binaries for macOS, Linux, and Windows with
-                auto-reconnect and a live dashboard request log inspector.
+                Standalone zero-Java CLI for macOS, Linux, and Windows plus a
+                paginated request log inspector with{" "}
+                <strong className="text-zinc-200">7-day automatic retention</strong>.
               </p>
             </div>
           </div>
