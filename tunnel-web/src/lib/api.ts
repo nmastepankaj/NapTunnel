@@ -194,6 +194,12 @@ export interface UserProfile {
   username: string;
   name: string;
   baseDomain: string;
+  maxSubdomains?: number;
+  usedSubdomains?: number;
+  defaultMaxTunnelsPerKey?: number;
+  defaultRateLimitRpm?: number;
+  visitorRateLimitRpm?: number;
+  maxBodyBytes?: number;
 }
 
 export interface ApiKeySummary {
@@ -201,6 +207,7 @@ export interface ApiKeySummary {
   name: string;
   keyPrefix: string;
   maxTunnels: number;
+  rateLimitRpm?: number;
   active: boolean;
   createdAt: string;
   lastUsedAt: string | null;

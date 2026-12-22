@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, Terminal, Shield, Server, Wrench, KeyRound, Globe } from "lucide-react";
+import { BookOpen, Terminal, Shield, Server, Wrench, KeyRound, Globe, Gauge } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { CopyButton } from "@/components/CopyButton";
 import { CLI_RELEASE_URL, TUNNEL_WS_URL } from "@/lib/api";
@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { id: "auth", label: "Authentication & API Keys" },
   { id: "cli", label: "CLI Reference" },
   { id: "subdomains", label: "Subdomains & Logs" },
+  { id: "quotas", label: "Quotas & Rate Limits" },
   { id: "architecture", label: "Architecture" },
   { id: "troubleshooting", label: "Troubleshooting" },
 ];
@@ -306,6 +307,73 @@ export default function DocsPage() {
                 round-trip latency in milliseconds).
               </li>
             </ul>
+          </section>
+
+          {/* Quotas & Rate Limits */}
+          <section id="quotas" className="scroll-mt-24 space-y-4 border-t border-zinc-800/80 pt-10">
+            <h2 className="flex items-center gap-2.5 text-2xl font-bold text-white">
+              <Gauge className="h-5 w-5 text-indigo-400" />
+              Quotas &amp; Rate Limits
+            </h2>
+            <p className="text-sm leading-6 text-zinc-400">
+              Every CodingNap account comes with generous defaults out of the
+              box. Account-level subdomain limits and per-API-key throughput
+              quotas are stored in PostgreSQL and can be customized per account.
+            </p>
+
+            <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/40">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-zinc-800 bg-zinc-900/80 text-xs uppercase tracking-wider text-zinc-400">
+                  <tr>
+                    <th className="px-4 py-3">Resource / Surface</th>
+                    <th className="px-4 py-3">Default Allowance</th>
+                    <th className="px-4 py-3">Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/80 text-zinc-300">
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-white">Reserved Subdomains</td>
+                    <td className="px-4 py-3 font-mono text-xs text-indigo-300">10 per account</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">Configurable per account in DB; random subdomains are unlimited.</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-white">Concurrent Tunnels</td>
+                    <td className="px-4 py-3 font-mono text-xs text-indigo-300">3 per API key</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">Create separate keys for multiple machines or services.</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-white">Public Proxy (per API key)</td>
+                    <td className="px-4 py-3 font-mono text-xs text-emerald-300">600 req/min (burst 120)</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">Customizable per API key via Redis token bucket.</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-white">Public Proxy (per visitor IP)</td>
+                    <td className="px-4 py-3 font-mono text-xs text-emerald-300">120 req/min (burst 40)</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">Prevents a single caller from saturating your tunnel.</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-white">Max Request Payload</td>
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-200">25 MB</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">Streamed in 64 KB binary-safe WebSocket chunks.</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-white">Control-Plane API &amp; WS</td>
+                    <td className="px-4 py-3 font-mono text-xs text-zinc-200">60 req/min API · 20/min WS</td>
+                    <td className="px-4 py-3 text-xs text-zinc-400">Protects account endpoints and WebSocket handshakes.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <p className="text-xs leading-6 text-zinc-400">
+              All rate-limited responses include standard{" "}
+              <code className="text-zinc-200">X-RateLimit-Limit</code>,{" "}
+              <code className="text-zinc-200">X-RateLimit-Remaining</code>, and{" "}
+              <code className="text-zinc-200">X-RateLimit-Reset</code> headers.
+              Exceeded limits return HTTP{" "}
+              <code className="text-zinc-200">429 Too Many Requests</code> with a{" "}
+              <code className="text-zinc-200">Retry-After</code> header.
+            </p>
           </section>
 
           {/* Architecture */}

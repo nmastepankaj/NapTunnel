@@ -1,10 +1,12 @@
 package com.codingnap.naptunnel.server.api;
 
 import com.codingnap.naptunnel.server.config.TunnelProperties;
+import com.codingnap.naptunnel.server.persistence.entity.AccountQuotaEntity;
 import com.codingnap.naptunnel.server.persistence.entity.ApiKeyEntity;
 import com.codingnap.naptunnel.server.persistence.entity.RequestLogEntity;
 import com.codingnap.naptunnel.server.persistence.entity.ReservedSubdomainEntity;
 import com.codingnap.naptunnel.server.persistence.entity.TunnelSessionEntity;
+import com.codingnap.naptunnel.server.persistence.service.AccountQuotaService;
 import com.codingnap.naptunnel.server.persistence.service.ApiKeyService;
 import com.codingnap.naptunnel.server.persistence.service.SessionAuditService;
 import com.codingnap.naptunnel.server.persistence.service.SubdomainService;
@@ -37,6 +39,7 @@ public class UserApiController {
     private final ApiKeyService apiKeyService;
     private final SubdomainService subdomainService;
     private final SessionAuditService sessionAuditService;
+    private final AccountQuotaService accountQuotaService;
     private final TunnelProperties properties;
 
     public UserApiController(
@@ -44,12 +47,14 @@ public class UserApiController {
             ApiKeyService apiKeyService,
             SubdomainService subdomainService,
             SessionAuditService sessionAuditService,
+            AccountQuotaService accountQuotaService,
             TunnelProperties properties
     ) {
         this.jwtVerifier = jwtVerifier;
         this.apiKeyService = apiKeyService;
         this.subdomainService = subdomainService;
         this.sessionAuditService = sessionAuditService;
+        this.accountQuotaService = accountQuotaService;
         this.properties = properties;
     }
 
@@ -85,11 +90,22 @@ public class UserApiController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
     ) {
         JwtTokenVerifier.AuthenticatedUser user = jwtVerifier.verifyBearerHeader(authHeader);
+        AccountQuotaEntity quota = accountQuotaService.getOrCreateQuota(user.userId(), user.username());
+        List<UUID> keyIds = apiKeyService.listKeyIdsByOwner(user.userId());
+        long usedSubdomains = subdomainService.countByApiKeyIds(keyIds);
+        TunnelProperties.RateLimit rl = properties.effectiveRateLimit();
+
         return Map.of(
                 "userId", user.userId(),
                 "username", user.username(),
                 "name", user.name(),
-                "baseDomain", properties.baseDomain()
+                "baseDomain", properties.baseDomain(),
+                "maxSubdomains", quota.getMaxSubdomains(),
+                "usedSubdomains", usedSubdomains,
+                "defaultMaxTunnelsPerKey", 3,
+                "defaultRateLimitRpm", rl.proxyKeyRpm(),
+                "visitorRateLimitRpm", rl.proxyIpRpm(),
+                "maxBodyBytes", properties.maxBodyBytes()
         );
     }
 

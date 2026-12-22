@@ -1,5 +1,7 @@
 package com.codingnap.naptunnel.server.persistence.service;
 
+import com.codingnap.naptunnel.server.persistence.entity.AccountQuotaEntity;
+import com.codingnap.naptunnel.server.persistence.entity.ApiKeyEntity;
 import com.codingnap.naptunnel.server.persistence.entity.ReservedSubdomainEntity;
 import com.codingnap.naptunnel.server.persistence.repository.ApiKeyRepository;
 import com.codingnap.naptunnel.server.persistence.repository.ReservedSubdomainRepository;
@@ -24,13 +26,16 @@ public class SubdomainService {
 
     private final ReservedSubdomainRepository reservedSubdomainRepository;
     private final ApiKeyRepository apiKeyRepository;
+    private final AccountQuotaService accountQuotaService;
 
     public SubdomainService(
             ReservedSubdomainRepository reservedSubdomainRepository,
-            ApiKeyRepository apiKeyRepository
+            ApiKeyRepository apiKeyRepository,
+            AccountQuotaService accountQuotaService
     ) {
         this.reservedSubdomainRepository = reservedSubdomainRepository;
         this.apiKeyRepository = apiKeyRepository;
+        this.accountQuotaService = accountQuotaService;
     }
 
     @Transactional
@@ -45,15 +50,41 @@ public class SubdomainService {
         if (RESERVED_SYSTEM_SUBDOMAINS.contains(normalized)) {
             throw new IllegalArgumentException("Subdomain '" + normalized + "' is reserved by the system");
         }
-        if (!apiKeyRepository.existsById(apiKeyId)) {
-            throw new IllegalArgumentException("API key not found: " + apiKeyId);
+        ApiKeyEntity apiKey = apiKeyRepository.findById(apiKeyId)
+                .orElseThrow(() -> new IllegalArgumentException("API key not found: " + apiKeyId));
+
+        if (apiKey.getOwnerUserId() != null) {
+            AccountQuotaEntity quota = accountQuotaService.getOrCreateQuota(
+                    apiKey.getOwnerUserId(), apiKey.getOwnerUsername());
+            List<UUID> accountKeyIds = apiKeyRepository
+                    .findByOwnerUserIdOrderByCreatedAtDesc(apiKey.getOwnerUserId())
+                    .stream()
+                    .map(ApiKeyEntity::getId)
+                    .toList();
+            long currentCount = accountKeyIds.isEmpty()
+                    ? 0L
+                    : reservedSubdomainRepository.countByApiKeyIdIn(accountKeyIds);
+            if (currentCount >= quota.getMaxSubdomains()) {
+                throw new IllegalStateException(
+                        "Subdomain limit reached (" + currentCount + "/" + quota.getMaxSubdomains()
+                                + ") for your account. Release an existing subdomain or request a quota increase.");
+            }
         }
+
         if (reservedSubdomainRepository.findBySubdomain(normalized).isPresent()) {
             throw new IllegalStateException("Subdomain '" + normalized + "' is already reserved");
         }
         return reservedSubdomainRepository.save(
                 new ReservedSubdomainEntity(UUID.randomUUID(), normalized, apiKeyId)
         );
+    }
+
+    @Transactional(readOnly = true)
+    public long countByApiKeyIds(Collection<UUID> apiKeyIds) {
+        if (apiKeyIds == null || apiKeyIds.isEmpty()) {
+            return 0L;
+        }
+        return reservedSubdomainRepository.countByApiKeyIdIn(apiKeyIds);
     }
 
     @Transactional(readOnly = true)

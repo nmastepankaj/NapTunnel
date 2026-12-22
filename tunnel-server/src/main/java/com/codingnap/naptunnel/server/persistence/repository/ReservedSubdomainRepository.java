@@ -12,4 +12,5 @@ public interface ReservedSubdomainRepository extends JpaRepository<ReservedSubdo
     Optional<ReservedSubdomainEntity> findBySubdomain(String subdomain);
     List<ReservedSubdomainEntity> findByApiKeyId(UUID apiKeyId);
     List<ReservedSubdomainEntity> findByApiKeyIdInOrderByCreatedAtDesc(Collection<UUID> apiKeyIds);
+    long countByApiKeyIdIn(Collection<UUID> apiKeyIds);
 }

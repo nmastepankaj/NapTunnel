@@ -26,6 +26,7 @@ naptunnel:
   auth-enabled: true
   jwt-secret: test-codingnap-jwt-secret-key-for-hs256
   cors-allowed-origins: http://localhost:3000,https://naptunnel.codingnap.com
+  default-max-subdomains: 10
   rate-limit:
     enabled: true
     store: memory

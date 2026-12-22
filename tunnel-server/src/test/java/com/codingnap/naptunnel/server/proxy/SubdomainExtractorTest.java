@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SubdomainExtractorTest {
 
     private final SubdomainExtractor extractor = new SubdomainExtractor(
-            new TunnelProperties("tunnel.codingnap.com", "https", 443, 30000, 26214400, 20000, "admin", true, "secret", "*", TunnelProperties.RateLimit.defaults())
+            new TunnelProperties("tunnel.codingnap.com", "https", 443, 30000, 26214400, 20000, "admin", true, "secret", "*", 10, TunnelProperties.RateLimit.defaults())
     );
 
     @Test

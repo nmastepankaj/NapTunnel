@@ -217,6 +217,12 @@ export default function DashboardPage() {
   const activeKeys = keys.filter((k) => k.active);
   const onlineSessions = sessions.filter((s) => s.status === "ACTIVE");
   const baseDomain = user?.baseDomain || "tunnel.codingnap.com";
+  const maxSubdomains = user?.maxSubdomains ?? 10;
+  const subdomainLimitReached = subdomains.length >= maxSubdomains;
+  const subdomainPct = Math.min(100, Math.round((subdomains.length / Math.max(1, maxSubdomains)) * 100));
+  const defaultRateLimitRpm = user?.defaultRateLimitRpm ?? 600;
+  const visitorRateLimitRpm = user?.visitorRateLimitRpm ?? 120;
+  const maxBodyMb = Math.round((user?.maxBodyBytes ?? 26214400) / (1024 * 1024));
 
   if (loading) {
     return (
@@ -268,12 +274,28 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
-              Reserved Subdomains
-            </p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
+                Reserved Subdomains
+              </p>
+              <span className="font-mono text-xs text-zinc-400">
+                {subdomains.length} / {maxSubdomains}
+              </span>
+            </div>
             <p className="mt-1.5 text-2xl font-bold text-white">
-              {subdomains.length}
+              {subdomains.length}{" "}
+              <span className="text-sm font-normal text-zinc-500">
+                of {maxSubdomains}
+              </span>
             </p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  subdomainLimitReached ? "bg-amber-400" : "bg-indigo-500"
+                }`}
+                style={{ width: `${subdomainPct}%` }}
+              />
+            </div>
           </div>
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
             <p className="text-xs font-medium uppercase tracking-wider text-zinc-400">
@@ -286,6 +308,31 @@ export default function DashboardPage() {
               )}
             </p>
           </div>
+        </div>
+
+        {/* Account Quotas Strip */}
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-zinc-800/80 bg-zinc-900/30 px-4 py-3 text-xs text-zinc-400">
+          <span className="font-semibold uppercase tracking-wider text-zinc-300">
+            Your Account Allowances:
+          </span>
+          <span>
+            <strong className="text-zinc-200">{maxSubdomains}</strong> reserved
+            subdomains
+          </span>
+          <span>
+            <strong className="text-zinc-200">
+              {user?.defaultMaxTunnelsPerKey ?? 3}
+            </strong>{" "}
+            concurrent tunnels / key
+          </span>
+          <span>
+            <strong className="text-zinc-200">{defaultRateLimitRpm}</strong>{" "}
+            req/min per key ({visitorRateLimitRpm}/min per visitor IP)
+          </span>
+          <span>
+            <strong className="text-zinc-200">{maxBodyMb} MB</strong> max
+            payload
+          </span>
         </div>
 
         {error && (
@@ -425,6 +472,7 @@ export default function DashboardPage() {
                         <th className="px-4 py-3">Prefix</th>
                         <th className="px-4 py-3">Status</th>
                         <th className="px-4 py-3">Max Tunnels</th>
+                        <th className="px-4 py-3">Rate Limit</th>
                         <th className="px-4 py-3">Last Used</th>
                         <th className="px-4 py-3 text-right">Action</th>
                       </tr>
@@ -451,6 +499,9 @@ export default function DashboardPage() {
                           </td>
                           <td className="px-4 py-3 text-zinc-300">
                             {k.maxTunnels}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-xs text-zinc-300">
+                            {k.rateLimitRpm ?? defaultRateLimitRpm} rpm
                           </td>
                           <td className="px-4 py-3 text-xs text-zinc-400">
                             {formatDate(k.lastUsedAt)}
@@ -479,6 +530,26 @@ export default function DashboardPage() {
         {/* TAB 2: SUBDOMAINS */}
         {activeTab === "subdomains" && (
           <section className="mt-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/40 px-4 py-3 text-xs">
+              <span className="text-zinc-400">
+                Account subdomain quota:{" "}
+                <strong className="text-zinc-100">
+                  {subdomains.length} / {maxSubdomains}
+                </strong>{" "}
+                reserved
+              </span>
+              {subdomainLimitReached ? (
+                <span className="font-medium text-amber-300">
+                  Quota reached — release an existing subdomain to reserve a new
+                  one.
+                </span>
+              ) : (
+                <span className="text-zinc-500">
+                  {maxSubdomains - subdomains.length} remaining on your account
+                </span>
+              )}
+            </div>
+
             <form
               onSubmit={handleReserveSubdomain}
               className="grid gap-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 sm:grid-cols-12 sm:items-end"
@@ -527,7 +598,11 @@ export default function DashboardPage() {
               <div className="sm:col-span-3">
                 <button
                   type="submit"
-                  disabled={reservingSubdomain || activeKeys.length === 0}
+                  disabled={
+                    reservingSubdomain ||
+                    activeKeys.length === 0 ||
+                    subdomainLimitReached
+                  }
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {reservingSubdomain ? (

@@ -1,10 +1,12 @@
 package com.codingnap.naptunnel.server.admin;
 
 import com.codingnap.naptunnel.server.config.TunnelProperties;
+import com.codingnap.naptunnel.server.persistence.entity.AccountQuotaEntity;
 import com.codingnap.naptunnel.server.persistence.entity.ApiKeyEntity;
 import com.codingnap.naptunnel.server.persistence.entity.RequestLogEntity;
 import com.codingnap.naptunnel.server.persistence.entity.ReservedSubdomainEntity;
 import com.codingnap.naptunnel.server.persistence.entity.TunnelSessionEntity;
+import com.codingnap.naptunnel.server.persistence.service.AccountQuotaService;
 import com.codingnap.naptunnel.server.persistence.service.ApiKeyService;
 import com.codingnap.naptunnel.server.persistence.service.SessionAuditService;
 import com.codingnap.naptunnel.server.persistence.service.SubdomainService;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,17 +41,20 @@ public class AdminController {
     private final ApiKeyService apiKeyService;
     private final SubdomainService subdomainService;
     private final SessionAuditService sessionAuditService;
+    private final AccountQuotaService accountQuotaService;
 
     public AdminController(
             TunnelProperties properties,
             ApiKeyService apiKeyService,
             SubdomainService subdomainService,
-            SessionAuditService sessionAuditService
+            SessionAuditService sessionAuditService,
+            AccountQuotaService accountQuotaService
     ) {
         this.properties = properties;
         this.apiKeyService = apiKeyService;
         this.subdomainService = subdomainService;
         this.sessionAuditService = sessionAuditService;
+        this.accountQuotaService = accountQuotaService;
     }
 
     public record CreateKeyRequest(String name, Integer maxTunnels, Integer rateLimitRpm) {
@@ -68,6 +74,9 @@ public class AdminController {
     }
 
     public record ReserveSubdomainRequest(String subdomain, UUID apiKeyId) {
+    }
+
+    public record UpdateAccountQuotaRequest(Integer maxSubdomains, String username) {
     }
 
     @PostMapping("/keys")
@@ -182,6 +191,31 @@ public class AdminController {
     ) {
         requireAdmin(adminKey);
         return sessionAuditService.listLogsForSession(sessionId);
+    }
+
+    @GetMapping("/accounts/quotas")
+    public List<AccountQuotaEntity> listAccountQuotas(
+            @RequestHeader(value = ADMIN_KEY_HEADER, required = false) String adminKey
+    ) {
+        requireAdmin(adminKey);
+        return accountQuotaService.listAll();
+    }
+
+    @PutMapping("/accounts/{userId}/quota")
+    public AccountQuotaEntity updateAccountQuota(
+            @RequestHeader(value = ADMIN_KEY_HEADER, required = false) String adminKey,
+            @PathVariable Long userId,
+            @RequestBody UpdateAccountQuotaRequest request
+    ) {
+        requireAdmin(adminKey);
+        if (request == null || request.maxSubdomains() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "maxSubdomains is required");
+        }
+        try {
+            return accountQuotaService.updateMaxSubdomains(userId, request.username(), request.maxSubdomains());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     private void requireAdmin(String providedKey) {

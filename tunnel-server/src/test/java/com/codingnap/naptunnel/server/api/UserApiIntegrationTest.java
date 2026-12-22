@@ -128,4 +128,96 @@ class UserApiIntegrationTest {
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(200, aliceRelease.statusCode());
     }
+
+    @Test
+    void enforcesPerAccountSubdomainQuotaAndAdminOverride() throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        String apiBase = "http://127.0.0.1:" + port + "/_tunnel/api";
+        String adminBase = "http://127.0.0.1:" + port + "/_tunnel/admin";
+        String carolJwt = mintCodingNapJwt(303L, "carol", "Carol", "access");
+
+        // 1. Default account quota is 10
+        HttpResponse<String> meRes = client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/me"))
+                        .header("Authorization", "Bearer " + carolJwt)
+                        .GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, meRes.statusCode());
+        JsonNode meJson = MAPPER.readTree(meRes.body());
+        assertEquals(10, meJson.get("maxSubdomains").asInt());
+        assertEquals(0, meJson.get("usedSubdomains").asInt());
+
+        // 2. Admin customizes Carol's account limit to 2 in DB
+        HttpResponse<String> updateQuota = client.send(
+                HttpRequest.newBuilder(URI.create(adminBase + "/accounts/303/quota"))
+                        .header("X-Admin-Key", "test-admin-secret")
+                        .header("Content-Type", "application/json")
+                        .PUT(HttpRequest.BodyPublishers.ofString("{\"maxSubdomains\":2,\"username\":\"carol\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, updateQuota.statusCode());
+        assertEquals(2, MAPPER.readTree(updateQuota.body()).get("maxSubdomains").asInt());
+
+        // 3. Carol creates two API keys and reserves 2 subdomains across them
+        HttpResponse<String> key1Res = client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/keys"))
+                        .header("Authorization", "Bearer " + carolJwt)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"carol-k1\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        String key1Id = MAPPER.readTree(key1Res.body()).get("id").asText();
+
+        HttpResponse<String> key2Res = client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/keys"))
+                        .header("Authorization", "Bearer " + carolJwt)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"carol-k2\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        String key2Id = MAPPER.readTree(key2Res.body()).get("id").asText();
+
+        assertEquals(201, client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/subdomains"))
+                        .header("Authorization", "Bearer " + carolJwt)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"subdomain\":\"carol1\",\"apiKeyId\":\"" + key1Id + "\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString()).statusCode());
+
+        assertEquals(201, client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/subdomains"))
+                        .header("Authorization", "Bearer " + carolJwt)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"subdomain\":\"carol2\",\"apiKeyId\":\"" + key2Id + "\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString()).statusCode());
+
+        // 4. 3rd subdomain on the same account is rejected with 409
+        HttpResponse<String> blocked = client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/subdomains"))
+                        .header("Authorization", "Bearer " + carolJwt)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"subdomain\":\"carol3\",\"apiKeyId\":\"" + key2Id + "\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(409, blocked.statusCode());
+
+        // 5. Admin raises Carol's quota to 3 -> 3rd subdomain now succeeds
+        assertEquals(200, client.send(
+                HttpRequest.newBuilder(URI.create(adminBase + "/accounts/303/quota"))
+                        .header("X-Admin-Key", "test-admin-secret")
+                        .header("Content-Type", "application/json")
+                        .PUT(HttpRequest.BodyPublishers.ofString("{\"maxSubdomains\":3}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString()).statusCode());
+
+        assertEquals(201, client.send(
+                HttpRequest.newBuilder(URI.create(apiBase + "/subdomains"))
+                        .header("Authorization", "Bearer " + carolJwt)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"subdomain\":\"carol3\",\"apiKeyId\":\"" + key2Id + "\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString()).statusCode());
+    }
 }

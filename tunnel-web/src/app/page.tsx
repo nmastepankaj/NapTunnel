@@ -1,8 +1,11 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  CheckCircle2,
+  Gauge,
   Globe,
   KeyRound,
+  Layers,
   ShieldCheck,
   Terminal,
   Zap,
@@ -198,6 +201,137 @@ export default function HomePage() {
           >
             Open Dashboard →
           </Link>
+        </div>
+      </section>
+
+      {/* What You Get / Free Account Limits */}
+      <section className="border-t border-zinc-900 bg-zinc-900/20">
+        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Free with your CodingNap account
+            </span>
+            <h2 className="mt-4 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              What you get with NapTunnel
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-zinc-400">
+              Generous built-in quotas for local development, webhooks, and client
+              demos — with configurable per-account limits when you need more.
+            </p>
+          </div>
+
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-6">
+              <div className="flex items-center justify-between">
+                <Globe className="h-5 w-5 text-indigo-400" />
+                <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-indigo-300">
+                  10 / account
+                </span>
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-white">
+                Reserved Subdomains
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                Claim up to <strong className="text-zinc-200">10</strong> persistent{" "}
+                <code className="text-zinc-200">*.tunnel.codingnap.com</code>{" "}
+                subdomains per account by default, plus unlimited random URLs.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-6">
+              <div className="flex items-center justify-between">
+                <Layers className="h-5 w-5 text-cyan-400" />
+                <span className="rounded-full bg-cyan-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-cyan-300">
+                  3 / API key
+                </span>
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-white">
+                Concurrent Tunnels
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                Run up to <strong className="text-zinc-200">3 active tunnels</strong>{" "}
+                simultaneously per API key — ideal for forwarding frontend, API,
+                and webhook services side-by-side.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-6">
+              <div className="flex items-center justify-between">
+                <Gauge className="h-5 w-5 text-emerald-400" />
+                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">
+                  600 req/min
+                </span>
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-white">
+                Burst-Friendly Throughput
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                <strong className="text-zinc-200">600 req/min</strong> per API key
+                (burst 120) and <strong className="text-zinc-200">120 req/min</strong>{" "}
+                per visitor IP with standard{" "}
+                <code className="text-zinc-200">X-RateLimit-*</code> headers.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-6">
+              <div className="flex items-center justify-between">
+                <Zap className="h-5 w-5 text-amber-400" />
+                <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-300">
+                  25 MB max
+                </span>
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-white">
+                Binary-Safe Streaming
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                Stream JSON, HTML, images, and file uploads up to{" "}
+                <strong className="text-zinc-200">25 MB</strong> in 64 KB chunks
+                over a multiplexed WebSocket connection.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-6">
+              <div className="flex items-center justify-between">
+                <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 font-mono text-xs font-semibold text-zinc-300">
+                  Wildcard TLS
+                </span>
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-white">
+                Automatic HTTPS &amp; Scoped Keys
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                Every tunnel gets instant HTTPS via Let&apos;s Encrypt, SHA-256
+                hashed API keys, and instant one-click revocation.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-6">
+              <div className="flex items-center justify-between">
+                <Terminal className="h-5 w-5 text-indigo-400" />
+                <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 font-mono text-xs font-semibold text-zinc-300">
+                  Zero Java
+                </span>
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-white">
+                Native CLI &amp; Request Inspector
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-zinc-400">
+                Standalone native binaries for macOS, Linux, and Windows with
+                auto-reconnect and a live dashboard request log inspector.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-8 text-center">
+            <Link
+              href="/docs#quotas"
+              className="text-sm font-medium text-indigo-400 transition hover:text-indigo-300"
+            >
+              View full quotas &amp; rate-limit documentation →
+            </Link>
+          </div>
         </div>
       </section>
 

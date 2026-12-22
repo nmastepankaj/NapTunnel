@@ -17,6 +17,7 @@ public record TunnelProperties(
         boolean authEnabled,
         String jwtSecret,
         String corsAllowedOrigins,
+        Integer defaultMaxSubdomains,
         RateLimit rateLimit
 ) {
     public record RateLimit(
@@ -44,6 +45,10 @@ public record TunnelProperties(
                     30, 10
             );
         }
+    }
+
+    public int effectiveDefaultMaxSubdomains() {
+        return (defaultMaxSubdomains != null && defaultMaxSubdomains > 0) ? defaultMaxSubdomains : 10;
     }
 
     public RateLimit effectiveRateLimit() {
