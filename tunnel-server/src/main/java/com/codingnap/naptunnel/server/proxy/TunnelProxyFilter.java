@@ -12,6 +12,9 @@ import com.codingnap.naptunnel.server.control.PendingResponse;
 import com.codingnap.naptunnel.server.control.TunnelRegistry;
 import com.codingnap.naptunnel.server.control.TunnelSession;
 import com.codingnap.naptunnel.server.persistence.service.SessionAuditService;
+import com.codingnap.naptunnel.server.ratelimit.ClientIpResolver;
+import com.codingnap.naptunnel.server.ratelimit.RateLimitDecision;
+import com.codingnap.naptunnel.server.ratelimit.RateLimitService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -53,17 +56,20 @@ public class TunnelProxyFilter extends OncePerRequestFilter {
     private final TunnelRegistry registry;
     private final TunnelProperties properties;
     private final SessionAuditService sessionAuditService;
+    private final RateLimitService rateLimitService;
 
     public TunnelProxyFilter(
             SubdomainExtractor subdomainExtractor,
             TunnelRegistry registry,
             TunnelProperties properties,
-            SessionAuditService sessionAuditService
+            SessionAuditService sessionAuditService,
+            RateLimitService rateLimitService
     ) {
         this.subdomainExtractor = subdomainExtractor;
         this.registry = registry;
         this.properties = properties;
         this.sessionAuditService = sessionAuditService;
+        this.rateLimitService = rateLimitService;
     }
 
     @Override
@@ -86,10 +92,48 @@ public class TunnelProxyFilter extends OncePerRequestFilter {
             return;
         }
 
-        proxyRequest(tunnelOpt.get(), request, response);
+        TunnelSession tunnel = tunnelOpt.get();
+        String clientIp = ClientIpResolver.resolve(request);
+
+        RateLimitDecision visitorDecision = rateLimitService.checkProxyVisitor(subdomain, clientIp);
+        if (!visitorDecision.allowed()) {
+            visitorDecision.applyHeaders(response);
+            log.warn("Proxy visitor rate limit exceeded for subdomain='{}' ip={} (retryAfter={}s)",
+                    subdomain, clientIp, visitorDecision.retryAfterSeconds());
+            sessionAuditService.logRequestAsync(
+                    tunnel.sessionId(), UUID.randomUUID(), request.getMethod(), request.getRequestURI(),
+                    429, 0L, 0L, 0, clientIp);
+            writePlainError(response, 429,
+                    "NapTunnel: Too many requests from your IP. Retry after "
+                            + visitorDecision.retryAfterSeconds() + "s.\n");
+            return;
+        }
+
+        RateLimitDecision tunnelDecision = rateLimitService.checkProxyTunnel(
+                tunnel.apiKeyId(), subdomain, tunnel.rateLimitRpm());
+        if (!tunnelDecision.allowed()) {
+            tunnelDecision.applyHeaders(response);
+            log.warn("Proxy tunnel rate limit exceeded for subdomain='{}' apiKeyId={} (retryAfter={}s)",
+                    subdomain, tunnel.apiKeyId(), tunnelDecision.retryAfterSeconds());
+            sessionAuditService.logRequestAsync(
+                    tunnel.sessionId(), UUID.randomUUID(), request.getMethod(), request.getRequestURI(),
+                    429, 0L, 0L, 0, clientIp);
+            writePlainError(response, 429,
+                    "NapTunnel: Tunnel rate limit exceeded. Retry after "
+                            + tunnelDecision.retryAfterSeconds() + "s.\n");
+            return;
+        }
+
+        // Expose the tighter remaining quota headers on successful pass-through
+        RateLimitDecision headerDecision = visitorDecision.remaining() <= tunnelDecision.remaining()
+                ? visitorDecision
+                : tunnelDecision;
+        headerDecision.applyHeaders(response);
+
+        proxyRequest(tunnel, request, response, clientIp);
     }
 
-    private void proxyRequest(TunnelSession tunnel, HttpServletRequest request, HttpServletResponse response)
+    private void proxyRequest(TunnelSession tunnel, HttpServletRequest request, HttpServletResponse response, String clientIp)
             throws IOException {
         UUID requestId = UUID.randomUUID();
         PendingResponse pending = tunnel.registerPending(requestId);
@@ -213,21 +257,9 @@ public class TunnelProxyFilter extends OncePerRequestFilter {
                     totalReqBytes,
                     totalResBytes,
                     durationMs,
-                    extractClientIp(request)
+                    clientIp
             );
         }
-    }
-
-    private String extractClientIp(HttpServletRequest request) {
-        String realIp = request.getHeader("X-Real-IP");
-        if (realIp != null && !realIp.isBlank()) {
-            return realIp.trim();
-        }
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 
     private Map<String, List<String>> extractHeaders(HttpServletRequest request) {

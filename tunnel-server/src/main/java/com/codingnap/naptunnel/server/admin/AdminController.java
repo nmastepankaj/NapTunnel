@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -50,16 +51,19 @@ public class AdminController {
         this.sessionAuditService = sessionAuditService;
     }
 
-    public record CreateKeyRequest(String name, Integer maxTunnels) {
+    public record CreateKeyRequest(String name, Integer maxTunnels, Integer rateLimitRpm) {
+    }
+
+    public record UpdateRateLimitRequest(Integer rateLimitRpm) {
     }
 
     public record CreatedKeyResponse(
-            UUID id, String name, String keyPrefix, String apiKey, int maxTunnels, Instant createdAt
+            UUID id, String name, String keyPrefix, String apiKey, int maxTunnels, Integer rateLimitRpm, Instant createdAt
     ) {
     }
 
     public record ApiKeySummary(
-            UUID id, String name, String keyPrefix, int maxTunnels, boolean active, Instant createdAt, Instant lastUsedAt
+            UUID id, String name, String keyPrefix, int maxTunnels, Integer rateLimitRpm, boolean active, Instant createdAt, Instant lastUsedAt
     ) {
     }
 
@@ -73,10 +77,12 @@ public class AdminController {
     ) {
         requireAdmin(adminKey);
         try {
-            ApiKeyService.CreatedApiKey created = apiKeyService.createKey(request.name(), request.maxTunnels());
+            ApiKeyService.CreatedApiKey created = apiKeyService.createKey(
+                    request.name(), request.maxTunnels(), request.rateLimitRpm());
             ApiKeyEntity e = created.entity();
             return ResponseEntity.status(HttpStatus.CREATED).body(new CreatedKeyResponse(
-                    e.getId(), e.getName(), e.getKeyPrefix(), created.plaintextToken(), e.getMaxTunnels(), e.getCreatedAt()
+                    e.getId(), e.getName(), e.getKeyPrefix(), created.plaintextToken(),
+                    e.getMaxTunnels(), e.getRateLimitRpm(), e.getCreatedAt()
             ));
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
@@ -90,9 +96,27 @@ public class AdminController {
         requireAdmin(adminKey);
         return apiKeyService.listAll().stream()
                 .map(e -> new ApiKeySummary(
-                        e.getId(), e.getName(), e.getKeyPrefix(), e.getMaxTunnels(),
+                        e.getId(), e.getName(), e.getKeyPrefix(), e.getMaxTunnels(), e.getRateLimitRpm(),
                         e.isActive(), e.getCreatedAt(), e.getLastUsedAt()))
                 .toList();
+    }
+
+    @PatchMapping("/keys/{id}/rate-limit")
+    public ApiKeySummary updateKeyRateLimit(
+            @RequestHeader(value = ADMIN_KEY_HEADER, required = false) String adminKey,
+            @PathVariable UUID id,
+            @RequestBody UpdateRateLimitRequest request
+    ) {
+        requireAdmin(adminKey);
+        try {
+            ApiKeyEntity e = apiKeyService.updateRateLimit(id, request.rateLimitRpm())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "API key not found"));
+            return new ApiKeySummary(
+                    e.getId(), e.getName(), e.getKeyPrefix(), e.getMaxTunnels(), e.getRateLimitRpm(),
+                    e.isActive(), e.getCreatedAt(), e.getLastUsedAt());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     @DeleteMapping("/keys/{id}")

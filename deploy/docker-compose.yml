@@ -17,6 +17,23 @@ services:
     networks:
       - naptunnel-net
 
+  redis:
+    image: redis:7-alpine
+    container_name: naptunnel-redis
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 96M
+    networks:
+      - naptunnel-net
+
   tunnel-server:
     build:
       context: ..
@@ -26,11 +43,16 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       PORT: 8080
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-naptunnel}
       DB_USERNAME: ${DB_USERNAME:-naptunnel}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       NAPTUNNEL_BASE_DOMAIN: ${NAPTUNNEL_BASE_DOMAIN:-tunnel.codingnap.com}
       NAPTUNNEL_PUBLIC_SCHEME: ${NAPTUNNEL_PUBLIC_SCHEME:-https}
       NAPTUNNEL_PUBLIC_PORT: ${NAPTUNNEL_PUBLIC_PORT:-443}
@@ -40,6 +62,19 @@ services:
       NAPTUNNEL_CORS_ALLOWED_ORIGINS: ${NAPTUNNEL_CORS_ALLOWED_ORIGINS:-http://localhost:3000,https://naptunnel.codingnap.com,https://codingnap.com,https://www.codingnap.com,https://*.vercel.app}
       NAPTUNNEL_REQUEST_TIMEOUT_MS: ${NAPTUNNEL_REQUEST_TIMEOUT_MS:-30000}
       NAPTUNNEL_MAX_BODY_BYTES: ${NAPTUNNEL_MAX_BODY_BYTES:-26214400}
+      NAPTUNNEL_RATE_LIMIT_ENABLED: ${NAPTUNNEL_RATE_LIMIT_ENABLED:-true}
+      NAPTUNNEL_RATE_LIMIT_STORE: ${NAPTUNNEL_RATE_LIMIT_STORE:-redis}
+      NAPTUNNEL_RATE_LIMIT_FAIL_OPEN: ${NAPTUNNEL_RATE_LIMIT_FAIL_OPEN:-true}
+      NAPTUNNEL_RATE_LIMIT_PROXY_IP_RPM: ${NAPTUNNEL_RATE_LIMIT_PROXY_IP_RPM:-120}
+      NAPTUNNEL_RATE_LIMIT_PROXY_IP_BURST: ${NAPTUNNEL_RATE_LIMIT_PROXY_IP_BURST:-40}
+      NAPTUNNEL_RATE_LIMIT_PROXY_KEY_RPM: ${NAPTUNNEL_RATE_LIMIT_PROXY_KEY_RPM:-600}
+      NAPTUNNEL_RATE_LIMIT_PROXY_KEY_BURST: ${NAPTUNNEL_RATE_LIMIT_PROXY_KEY_BURST:-120}
+      NAPTUNNEL_RATE_LIMIT_WS_RPM: ${NAPTUNNEL_RATE_LIMIT_WS_RPM:-20}
+      NAPTUNNEL_RATE_LIMIT_WS_BURST: ${NAPTUNNEL_RATE_LIMIT_WS_BURST:-10}
+      NAPTUNNEL_RATE_LIMIT_USER_API_RPM: ${NAPTUNNEL_RATE_LIMIT_USER_API_RPM:-60}
+      NAPTUNNEL_RATE_LIMIT_USER_API_BURST: ${NAPTUNNEL_RATE_LIMIT_USER_API_BURST:-20}
+      NAPTUNNEL_RATE_LIMIT_ADMIN_API_RPM: ${NAPTUNNEL_RATE_LIMIT_ADMIN_API_RPM:-30}
+      NAPTUNNEL_RATE_LIMIT_ADMIN_API_BURST: ${NAPTUNNEL_RATE_LIMIT_ADMIN_API_BURST:-10}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/_tunnel/health"]
       interval: 15s

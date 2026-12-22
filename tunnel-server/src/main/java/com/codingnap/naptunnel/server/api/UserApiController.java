@@ -62,7 +62,7 @@ public class UserApiController {
     }
 
     public record ApiKeySummary(
-            UUID id, String name, String keyPrefix, int maxTunnels, boolean active, Instant createdAt, Instant lastUsedAt
+            UUID id, String name, String keyPrefix, int maxTunnels, int rateLimitRpm, boolean active, Instant createdAt, Instant lastUsedAt
     ) {
     }
 
@@ -98,9 +98,11 @@ public class UserApiController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
     ) {
         JwtTokenVerifier.AuthenticatedUser user = jwtVerifier.verifyBearerHeader(authHeader);
+        int defaultRpm = properties.effectiveRateLimit().proxyKeyRpm();
         return apiKeyService.listByOwner(user.userId()).stream()
                 .map(e -> new ApiKeySummary(
                         e.getId(), e.getName(), e.getKeyPrefix(), e.getMaxTunnels(),
+                        e.getRateLimitRpm() != null ? e.getRateLimitRpm() : defaultRpm,
                         e.isActive(), e.getCreatedAt(), e.getLastUsedAt()))
                 .toList();
     }

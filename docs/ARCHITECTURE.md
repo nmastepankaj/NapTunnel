@@ -16,7 +16,8 @@ flowchart LR
         Nginx["Host Nginx (:80)\n301 HTTP -> HTTPS"]
         Caddy["Caddy (:443)\nCloudflare DNS-01 Wildcard TLS\n*.tunnel.codingnap.com"]
         Server["tunnel-server (:8080)\nSpring Boot 3.4 + Java 21 VT"]
-        PG[("PostgreSQL 16\nFlyway V1 + V2")]
+        PG[("PostgreSQL 16\nFlyway V1–V3")]
+        Redis[("Redis 7\nAtomic Token Bucket\nRate Limiter")]
     end
 
     subgraph Dev["Developer Machine"]
@@ -29,6 +30,7 @@ flowchart LR
     Visitor -- "HTTPS :443" --> Caddy
     Caddy -- "HTTP/WS proxy" --> Server
     Server <--> PG
+    Server <--> Redis
 
     Web -- "Login / Register /\nForgot Password" --> CN
     Web -- "Bearer CodingNap JWT\n/_tunnel/api/**" --> Caddy
@@ -44,7 +46,7 @@ flowchart LR
 | Module | Tech Stack | Responsibility |
 | :--- | :--- | :--- |
 | **`tunnel-common/`** | Java 21, Jackson | Zero-Spring shared framing library: binary-safe 64 KB chunked WebSocket protocol (`FrameCodec`, `FrameType`, `TunnelFrame`), hop-by-hop header filtering (`HeaderFilter`), and JSON payload DTO records. |
-| **`tunnel-server/`** | Spring Boot 3.4.3, Java 21 Virtual Threads, Spring WebSocket, JPA/Flyway, PostgreSQL 16 | WebSocket control plane (`/_tunnel/connect`), wildcard HTTP reverse-proxy data plane (`*.tunnel.codingnap.com`), CodingNap HS256 JWT verification (`JwtTokenVerifier`), self-service User API (`/_tunnel/api/**`), Admin API (`/_tunnel/admin/**`), and CORS configuration. |
+| **`tunnel-server/`** | Spring Boot 3.4.3, Java 21 Virtual Threads, Spring WebSocket, JPA/Flyway, PostgreSQL 16, Redis 7 | WebSocket control plane (`/_tunnel/connect`), wildcard HTTP reverse-proxy data plane (`*.tunnel.codingnap.com`), distributed Redis token-bucket rate limiter (`ratelimit/`), CodingNap HS256 JWT verification (`JwtTokenVerifier`), self-service User API (`/_tunnel/api/**`), Admin API (`/_tunnel/admin/**`), and CORS configuration. |
 | **`tunnel-cli/`** | Java 21, Picocli, `java.net.http`, GraalVM Native Image | Standalone native CLI (`auth`, `http` commands), local config store (`~/.naptunnel/config.properties`), exponential-backoff auto-reconnect, and HTTP/1.1 local forwarder (`LocalHttpForwarder`). |
 | **`tunnel-web/`** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS | Public web UI hosted on Vercel (`naptunnel.codingnap.com`): landing page, `/docs`, CodingNap login/register/forgot-password, self-service dashboard (API keys, reserved subdomains, live sessions & request logs), SEO (`sitemap.xml`, `robots.txt`, dynamic OpenGraph image, JSON-LD), and hosted `/install.sh` + `/install.ps1`. |
 | **`deploy/`** | Docker Compose, Caddy + `caddy-dns/cloudflare`, Nginx | Production containers, Cloudflare DNS-01 wildcard TLS config, host Nginx port-80 redirect, OCI update script, Homebrew formula, and deployment guide. |

@@ -9,6 +9,15 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
+management:
+  health:
+    redis:
+      enabled: false
 
 naptunnel:
   base-domain: lvh.me
@@ -17,3 +26,17 @@ naptunnel:
   auth-enabled: true
   jwt-secret: test-codingnap-jwt-secret-key-for-hs256
   cors-allowed-origins: http://localhost:3000,https://naptunnel.codingnap.com
+  rate-limit:
+    enabled: true
+    store: memory
+    fail-open: true
+    proxy-ip-rpm: 120
+    proxy-ip-burst: 40
+    proxy-key-rpm: 600
+    proxy-key-burst: 120
+    ws-handshake-rpm: 60
+    ws-handshake-burst: 30
+    user-api-rpm: 120
+    user-api-burst: 60
+    admin-api-rpm: 120
+    admin-api-burst: 60

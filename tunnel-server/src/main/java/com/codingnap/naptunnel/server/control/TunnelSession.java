@@ -19,6 +19,7 @@ public final class TunnelSession {
 
     private final UUID sessionId;
     private final UUID apiKeyId;
+    private final Integer rateLimitRpm;
     private final String subdomain;
     private final int localPort;
     private final WebSocketSession wsSession;
@@ -29,12 +30,14 @@ public final class TunnelSession {
     public TunnelSession(
             UUID sessionId,
             UUID apiKeyId,
+            Integer rateLimitRpm,
             String subdomain,
             int localPort,
             WebSocketSession wsSession
     ) {
         this.sessionId = sessionId;
         this.apiKeyId = apiKeyId;
+        this.rateLimitRpm = rateLimitRpm;
         this.subdomain = subdomain;
         this.localPort = localPort;
         this.wsSession = wsSession;
@@ -47,6 +50,10 @@ public final class TunnelSession {
 
     public UUID apiKeyId() {
         return apiKeyId;
+    }
+
+    public Integer rateLimitRpm() {
+        return rateLimitRpm;
     }
 
     public String subdomain() {

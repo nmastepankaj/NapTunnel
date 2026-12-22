@@ -16,8 +16,39 @@ public record TunnelProperties(
         String adminKey,
         boolean authEnabled,
         String jwtSecret,
-        String corsAllowedOrigins
+        String corsAllowedOrigins,
+        RateLimit rateLimit
 ) {
+    public record RateLimit(
+            boolean enabled,
+            String store,
+            boolean failOpen,
+            int proxyIpRpm,
+            int proxyIpBurst,
+            int proxyKeyRpm,
+            int proxyKeyBurst,
+            int wsHandshakeRpm,
+            int wsHandshakeBurst,
+            int userApiRpm,
+            int userApiBurst,
+            int adminApiRpm,
+            int adminApiBurst
+    ) {
+        public static RateLimit defaults() {
+            return new RateLimit(
+                    true, "redis", true,
+                    120, 40,
+                    600, 120,
+                    20, 10,
+                    60, 20,
+                    30, 10
+            );
+        }
+    }
+
+    public RateLimit effectiveRateLimit() {
+        return rateLimit != null ? rateLimit : RateLimit.defaults();
+    }
     public String formatPublicUrl(String subdomain) {
         boolean defaultPort = ("http".equalsIgnoreCase(publicScheme) && publicPort == 80)
                 || ("https".equalsIgnoreCase(publicScheme) && publicPort == 443);

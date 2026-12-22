@@ -27,6 +27,9 @@ public class ApiKeyEntity {
     @Column(name = "max_tunnels", nullable = false)
     private int maxTunnels = 3;
 
+    @Column(name = "rate_limit_rpm")
+    private Integer rateLimitRpm;
+
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
@@ -87,6 +90,14 @@ public class ApiKeyEntity {
 
     public int getMaxTunnels() {
         return maxTunnels;
+    }
+
+    public Integer getRateLimitRpm() {
+        return rateLimitRpm;
+    }
+
+    public void setRateLimitRpm(Integer rateLimitRpm) {
+        this.rateLimitRpm = rateLimitRpm;
     }
 
     public boolean isActive() {

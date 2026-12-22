@@ -55,6 +55,14 @@ Standalone native binaries are built automatically via GraalVM Native Image on e
 - **Flyway Migrations (`tunnel-server/src/main/resources/db/migration/`):**
   - `V1__init_schema.sql`: `api_keys` (SHA-256 hashed tokens), `reserved_subdomains`, `tunnel_sessions`, `request_logs`.
   - `V2__add_user_ownership.sql`: Adds `owner_user_id` and `owner_username` columns + index on `api_keys` for multi-tenant user isolation.
+  - `V3__add_api_key_rate_limit.sql`: Adds optional `rate_limit_rpm` column on `api_keys` for per-key tunnel throughput overrides.
+
+### Distributed Rate Limiting (Redis 7)
+NapTunnel enforces atomic token-bucket rate limiting via Redis (`token_bucket.lua`, with automatic in-memory fallback when `fail-open=true`) across all three ingress surfaces and returns `429 Too Many Requests` with `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `Retry-After` headers:
+- **Public Tunnel Proxy (`*.tunnel.codingnap.com`):** Per visitor IP (`120 RPM`, burst `40`) and per API key (`600 RPM`, burst `120`, or per-key `rate_limit_rpm`).
+- **WebSocket Handshakes (`/_tunnel/connect`):** Per client IP (`20 RPM`, burst `10`) evaluated before DB lookup.
+- **Control-Plane APIs:** User API `/_tunnel/api/**` (`60 RPM`, burst `20`) and Admin API `/_tunnel/admin/**` (`30 RPM`, burst `10`).
+- Configurable via `NAPTUNNEL_RATE_LIMIT_*` environment variables in `deploy/docker-compose.yml`.
 
 ---
 
@@ -78,8 +86,9 @@ Standalone native binaries are built automatically via GraalVM Native Image on e
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/_tunnel/admin/keys` | Create API key (`{"name":"...", "maxTunnels":3}`) |
+| `POST` | `/_tunnel/admin/keys` | Create API key (`{"name":"...", "maxTunnels":3, "rateLimitRpm":600}`) |
 | `GET` | `/_tunnel/admin/keys` | List all API keys |
+| `PATCH` | `/_tunnel/admin/keys/{id}/rate-limit` | Update or reset a key's custom RPM (`{"rateLimitRpm":1000}` or `null`) |
 | `DELETE` | `/_tunnel/admin/keys/{id}` | Revoke any API key |
 | `POST` | `/_tunnel/admin/subdomains` | Reserve subdomain (`{"subdomain":"myapp", "apiKeyId":"..."}`) |
 | `GET` | `/_tunnel/admin/subdomains` | List all reserved subdomains |

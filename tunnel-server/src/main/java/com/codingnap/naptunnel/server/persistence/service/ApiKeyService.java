@@ -24,7 +24,18 @@ public class ApiKeyService {
 
     @Transactional
     public CreatedApiKey createKey(String name, Integer maxTunnels) {
-        return createKeyForUser(name, maxTunnels, null, null);
+        return createKey(name, maxTunnels, null);
+    }
+
+    @Transactional
+    public CreatedApiKey createKey(String name, Integer maxTunnels, Integer rateLimitRpm) {
+        CreatedApiKey created = createKeyForUser(name, maxTunnels, null, null);
+        if (rateLimitRpm != null) {
+            validateRateLimitRpm(rateLimitRpm);
+            created.entity().setRateLimitRpm(rateLimitRpm);
+            apiKeyRepository.save(created.entity());
+        }
+        return created;
     }
 
     @Transactional
@@ -77,6 +88,25 @@ public class ApiKeyService {
     @Transactional(readOnly = true)
     public boolean isOwnedBy(UUID keyId, Long ownerUserId) {
         return apiKeyRepository.findByIdAndOwnerUserId(keyId, ownerUserId).isPresent();
+    }
+
+    @Transactional
+    public Optional<ApiKeyEntity> updateRateLimit(UUID id, Integer rateLimitRpm) {
+        if (rateLimitRpm != null) {
+            validateRateLimitRpm(rateLimitRpm);
+        }
+        Optional<ApiKeyEntity> opt = apiKeyRepository.findById(id);
+        opt.ifPresent(entity -> {
+            entity.setRateLimitRpm(rateLimitRpm);
+            apiKeyRepository.save(entity);
+        });
+        return opt;
+    }
+
+    private static void validateRateLimitRpm(int rateLimitRpm) {
+        if (rateLimitRpm <= 0 || rateLimitRpm > 100_000) {
+            throw new IllegalArgumentException("rateLimitRpm must be between 1 and 100000");
+        }
     }
 
     @Transactional

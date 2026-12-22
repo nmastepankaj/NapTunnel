@@ -43,6 +43,7 @@ public class TunnelRegistry {
             WebSocketSession wsSession,
             UUID apiKeyId,
             Integer maxTunnels,
+            Integer rateLimitRpm,
             String clientIp,
             String requestedSubdomain,
             int localPort
@@ -58,7 +59,7 @@ public class TunnelRegistry {
 
         String subdomain = resolveSubdomain(requestedSubdomain, apiKeyId);
         UUID sessionId = UUID.randomUUID();
-        TunnelSession tunnel = new TunnelSession(sessionId, apiKeyId, subdomain, localPort, wsSession);
+        TunnelSession tunnel = new TunnelSession(sessionId, apiKeyId, rateLimitRpm, subdomain, localPort, wsSession);
 
         TunnelSession existing = bySubdomain.putIfAbsent(subdomain, tunnel);
         if (existing != null) {

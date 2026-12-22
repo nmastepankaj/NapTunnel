@@ -70,10 +70,11 @@ public class TunnelWebSocketHandler extends BinaryWebSocketHandler {
             TunnelInitPayload init = FrameCodec.fromJson(frame.metadataJson(), TunnelInitPayload.class);
             UUID apiKeyId = (UUID) wsSession.getAttributes().get(TunnelHandshakeInterceptor.ATTR_API_KEY_ID);
             Integer maxTunnels = (Integer) wsSession.getAttributes().get(TunnelHandshakeInterceptor.ATTR_MAX_TUNNELS);
+            Integer rateLimitRpm = (Integer) wsSession.getAttributes().get(TunnelHandshakeInterceptor.ATTR_RATE_LIMIT_RPM);
             String clientIp = (String) wsSession.getAttributes().get(TunnelHandshakeInterceptor.ATTR_CLIENT_IP);
 
             TunnelSession tunnel = registry.register(
-                    wsSession, apiKeyId, maxTunnels, clientIp, init.requestedSubdomain(), init.localPort());
+                    wsSession, apiKeyId, maxTunnels, rateLimitRpm, clientIp, init.requestedSubdomain(), init.localPort());
 
             String publicUrl = properties.formatPublicUrl(tunnel.subdomain());
             TunnelRegisteredPayload registered = new TunnelRegisteredPayload(
